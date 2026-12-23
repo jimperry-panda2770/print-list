@@ -1,0 +1,81 @@
+# Print List setup
+
+Do this once, on a computer. Unzip the folder first.
+
+- `google/Code.gs` goes into a Google Sheet.
+- Everything inside `website` goes to GitHub.
+
+## Part 1: The Google Sheet
+
+1. Go to sheets.google.com and make a blank Sheet. Name it **Print List**.
+2. Choose **Extensions > Apps Script**.
+3. Delete what is in the editor, paste in all of `Code.gs`, and save.
+4. Pick **setup** in the function menu at the top, then press **Run**.
+5. Google asks for permission. You may see "Google hasn't verified this app", because the app is your own script. Choose **Advanced**, then continue to your project, then **Allow**.
+6. Go back to the Sheet and open the **People** tab. Replace the sample names and codes.
+
+Rules for the People tab:
+
+- Every code needs at least 6 letters or numbers, and no two people can share one.
+- Pick codes that aren't birthdays, and make your parent PIN 8 or more.
+- To add a child, add a row. Set Role to Child and tick Active.
+- First names or nicknames are enough.
+
+**Never share this Sheet with the kids. It shows every code.**
+
+## Part 2: Turn the script on
+
+1. In Apps Script, choose **Deploy > New deployment**.
+2. Click the gear and choose **Web app**.
+3. Set **Execute as** to **Me** and **Who has access** to **Anyone**. (Not "Anyone with Google account". The codes do the protecting.)
+4. Press **Deploy** and copy the **Web app URL**. It ends in `/exec`.
+
+## Part 3: The website
+
+1. Open `website/config.js` in a text editor. Paste the URL between the quotes and save.
+2. On GitHub, make a new public repository called `print-list`.
+3. Choose **uploading an existing file** and drag in every file from inside the `website` folder. Leave out `Code.gs` and never upload your codes.
+4. Go to **Settings > Pages**. Set the branch to **main** and the folder to **/ (root)**, then save.
+5. After a minute or two, your app is at `https://YOUR-NAME.github.io/print-list/`
+
+## Part 4: Each phone or tablet
+
+1. Open the app's address in Chrome.
+2. Open the Chrome menu, choose **Add to Home screen**, then **Install**.
+3. Open Print List and sign in.
+4. On a MakerWorld model, tap **Share** and pick **Print List**. If it isn't listed, tap **More**. It can take a minute to appear after installing.
+
+Copying the link and tapping **Paste link** in the app also works.
+
+### Open in Handy
+
+On the phone you print from, approve a request, open **Queue**, and tap **Open in Handy**. If it opens the browser instead:
+
+1. Go to **Settings > Apps > Bambu Handy > Open by default** (wording varies by phone).
+2. Turn on **Open supported links**. If you see **Add link**, tick any makerworld.com addresses.
+3. Try again. If it still opens the browser, use **Copy number** and paste it into Handy's search.
+
+## Everyday changes
+
+| You want to | Do this |
+|---|---|
+| Change a code | Edit it in People. That person is signed out everywhere. |
+| Handle a lost device | Change that person's code. |
+| Sign everyone out | In the Sheet, choose **Print List > Sign everyone out**. |
+| Hide a color you're out of | Untick Available in the Colors tab. |
+| Add a color | Add a row in Colors with a name, a code like `#00aabb`, and a tick. |
+| Update `Code.gs` later | Paste the new code, then **Deploy > Manage deployments > Edit > New version**. This keeps the same URL. |
+
+## What is and isn't private
+
+- The website and the script's address are public. They contain no names, codes or requests.
+- The list only opens with a code. Children see their own requests, and a parent sees everyone's.
+- Ten wrong codes in a row pause new sign-ins for about 15 minutes. Kids and parents are counted separately, and anyone already signed in is unaffected.
+- On a shared device, untick **Keep me signed in** or tap **Sign out** when you finish.
+- MakerWorld itself is not filtered.
+
+## If something goes wrong
+
+- **"Setup is not finished"**: check the URL in `config.js`.
+- **"The list did not answer"**: check that **Who has access** is **Anyone**.
+- **Print List isn't in the Share menu**: remove the app, then install it again from Chrome.
