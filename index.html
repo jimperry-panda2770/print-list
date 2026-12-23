@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#23302d">
+<title>Print List</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the list</a>
+<header class="top">
+  <div class="wrap top-row">
+    <p class="brand">Print List</p>
+    <div id="who" class="who"></div>
+  </div>
+</header>
+<nav id="nav" class="nav wrap" aria-label="Sections" hidden></nav>
+<main id="main" class="wrap" tabindex="-1">
+  <h1>Loading</h1>
+  <noscript><p>This app needs JavaScript turned on.</p></noscript>
+</main>
+<div id="notice" class="notice" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
