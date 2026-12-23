@@ -10,9 +10,9 @@ Do this once, on a computer. Unzip the folder first.
 1. Go to sheets.google.com and make a blank Sheet. Name it **Print List**.
 2. Choose **Extensions > Apps Script**.
 3. Delete what is in the editor, paste in all of `Code.gs`, and save.
-4. Pick **setup** in the function menu at the top, then press **Run**.
-5. Google asks for permission. You may see "Google hasn't verified this app", because the app is your own script. Choose **Advanced**, then continue to your project, then **Allow**.
-6. Go back to the Sheet and open the **People** tab. Replace the sample names and codes.
+4. Close the Sheet's browser tab and open the Sheet again. After a few seconds, a **Print List** menu appears next to Help. Choose **Print List > Set up tabs**.
+5. Google asks for permission. You may see "Google hasn't verified this app", because the app is your own script. Choose **Advanced**, then continue to your project, then **Allow**. If no tabs appear afterward, choose **Set up tabs** once more.
+6. You should now see three new tabs: People, Colors and Requests. In **People**, replace the sample names and codes.
 
 Rules for the People tab:
 
@@ -76,6 +76,7 @@ On the phone you print from, approve a request, open **Queue**, and tap **Open i
 
 ## If something goes wrong
 
+- **The People, Colors and Requests tabs are missing**: choose **Print List > Set up tabs** in the Sheet.
 - **"Setup is not finished"**: check the URL in `config.js`.
 - **"The list did not answer"**: check that **Who has access** is **Anyone**.
 - **Print List isn't in the Share menu**: remove the app, then install it again from Chrome.
