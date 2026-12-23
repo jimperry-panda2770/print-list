@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  const VERSION = 4; // keep in step with CACHE in sw.js
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -35,8 +36,13 @@
     noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 8000);
   }
 
+  // Spoken by a screen reader only
+  const heard = h('div', { class: 'sr', role: 'status' });
+  document.body.append(heard);
+  function hear(text) { heard.textContent = ''; setTimeout(() => { heard.textContent = text; }, 60); }
+
   const SVG = { Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
-    Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19' };
+    Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5' };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
@@ -149,7 +155,7 @@
     try {
       const before = lastJson;
       take(await api('list'));
-      const typing = tab === 'add' || draftInvoice || document.querySelector('dialog[open]');
+      const typing = tab === 'add' || draftInvoice || /^by-/.test((document.activeElement || {}).id || '') || document.querySelector('dialog[open]');
       if (before !== lastJson) { drawNav(); if (!typing) show(); }
       if (!quiet) say('List is up to date.');
     } catch (e) { if (!quiet && e.code !== 'auth') say(e.message); }
@@ -194,7 +200,7 @@
         const out = await api('login', { token: undefined, code: code.value, role: role(), remember: keep.checked });
         token = out.token;
         box.set(keep.checked ? localStorage : sessionStorage, 'token', token);
-        take(out); show(true);
+        take(out); show(true); welcome();
       } catch (ex) {
         if (ex.code === 'code') { err.textContent = ex.message; code.setAttribute('aria-invalid', 'true'); code.select(); code.focus(); }
         else { problem.textContent = ex.message; problem.hidden = false; }
@@ -203,13 +209,13 @@
       h('fieldset', {}, h('legend', {}, 'Who is this?'), h('div', { class: 'choices' }, pick('Client', 'Client', true), pick('Admin', 'Admin', false))),
       h('div', { class: 'field' }, codeLabel, h('div', { class: 'row' }, code, see), err),
       h('label', { class: 'check' }, keep, 'Keep me signed in on this device'),
-      h('div', {}, go));
+      h('div', { class: 'row' }, go, btn('Help', () => helpDialog('signin'), '', { 'data-key': 'help' })));
     screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, form).focus();
   }
 
   const TABS = {
-    Client: [['add', 'Add'], ['mine', 'My requests']],
-    Admin: [['review', 'Review'], ['approved', 'Approved'], ['queue', 'Queue'], ['finished', 'Finished'], ['costs', 'Costs'], ['invoices', 'Invoices'], ['add', 'Add']],
+    Client: [['add', 'Add'], ['mine', 'My requests'], ['calendar', 'Calendar']],
+    Admin: [['review', 'Review'], ['approved', 'Approved'], ['queue', 'Queue'], ['calendar', 'Calendar'], ['finished', 'Finished'], ['costs', 'Costs'], ['invoices', 'Invoices'], ['add', 'Add']],
   };
   // Copies already queued, printing or printed. Failed ones have to be queued again.
   const count = (i, ...st) => i.prints.reduce((n, p) => n + (st.includes(p.status) ? p.copies : 0), 0);
@@ -241,7 +247,6 @@
     review: (i) => i.status === 'Requested', approved: (i) => i.status === 'Approved' && left(i) > 0,
     finished: (i) => i.status === 'Done' || i.status === 'Declined', mine: () => true,
   };
-  let onlyPrinter = '';
   const opened = new Set(); // "More" sections that are open
   function drawNav() {
     const nav = $('nav');
@@ -249,21 +254,23 @@
     nav.replaceChildren(...TABS[data.me.role].map(([key, label]) => {
       const n = key === 'costs' ? ' (' + needCost().length + ')' : key === 'queue' ? ' (' + new Set(allPrints().filter((x) => x.p.status !== 'Printed').map((x) => x.p.group)).size + ')'
         : key === 'review' || key === 'approved' ? ' (' + data.items.filter(inTab[key]).length + ')' : '';
-      return btn(label + n, () => { tab = key; paper = null; draftInvoice = null; show(true); }, '', { 'aria-current': tab === key ? 'page' : null, 'data-key': 'nav-' + key });
+      return btn(label + n, () => { tab = key; paper = null; draftInvoice = null; F = {}; filterOpen = false; chosen = ''; show(true); }, '', { 'aria-current': tab === key ? 'page' : null, 'data-key': 'nav-' + key });
     }));
-    $('who').replaceChildren(h('span', {}, data.me.name),
+    $('who').replaceChildren(h('span', {}, data.me.name), btn('Help', () => (tab === 'help' ? show(true) : helpDialog(HELP[tab] ? tab : 'app')), '', { 'aria-current': tab === 'help' ? 'page' : null, 'data-key': 'help' }),
       ...(data.me.role === 'Admin' ? [btn('Settings', () => { tab = 'settings'; paper = null; draftInvoice = null; show(true); }, '', { 'aria-current': tab === 'settings' ? 'page' : null, 'data-key': 'nav-settings' })] : []), btn('Sign out', () => { saveDraft(null); signOut(); }));
   }
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
   function show(moveFocus) {
-    if (!TABS[data.me.role].some(([k]) => k === tab) && !(tab === 'settings' && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
+    if (!TABS[data.me.role].some(([k]) => k === tab) && tab !== 'help' && !(tab === 'settings' && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
     const was = document.activeElement && document.activeElement.getAttribute('data-key');
     const inMain = $('main').contains(document.activeElement);
     drawNav();
     let h1;
     if (tab === 'add') h1 = addScreen();
     else if (tab === 'settings') h1 = settingsScreen();
+    else if (tab === 'help') h1 = helpScreen();
+    else if (tab === 'calendar') h1 = calendarScreen();
     else if (tab === 'queue') h1 = queueScreen();
     else if (tab === 'costs') h1 = costsScreen();
     else if (tab === 'invoices') h1 = invoicesScreen();
@@ -277,7 +284,8 @@
       const items = data.items.filter(inTab[tab]).sort(tab === 'finished'
         ? (a, b) => b.updated.localeCompare(a.updated) : tab === 'mine'
           ? (a, b) => b.added.localeCompare(a.added) : (a, b) => a.added.localeCompare(b.added));
-      h1 = screen(title, items.length ? h('ul', { class: 'list', role: 'list' }, items.map(card)) : h('div', { class: 'empty' }, h('p', {}, none)));
+      const admin = data.me.role === 'Admin', by = { ...(admin ? { client: (i) => i.person } : {}), ...(tab === 'mine' || tab === 'finished' ? { status: (i) => overall(i).textContent } : {}), date: (i) => localDay(tab === 'finished' ? i.updated : i.added) };
+      h1 = screen(title, tab === 'review' ? setupCard() : null, ...filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i))) : h('div', { class: 'empty' }, h('p', {}, none)))));
       withRefresh(h1);
     }
     const back = !moveFocus && was && document.querySelector('[data-key="' + CSS.escape(was) + '"]');
@@ -336,7 +344,7 @@
         i.status === 'Approved' && (waiting || data.me.role === 'Admin') ? h('span', { class: 'sub' }, [waiting ? waiting + ' in the queue' : '', data.me.role === 'Admin' && rest ? rest + ' left to queue' : ''].filter(Boolean).join(', ')) : null));
   }
 
-  function card(i) {
+  function card(i, level = 'h2') {
     const parent = data.me.role === 'Admin';
     const key = (k) => ({ 'data-key': k + '-' + i.id });
     const named = (verb) => ({ 'aria-label': verb + ', ' + i.name });
@@ -379,7 +387,7 @@
     }
     const lines = parent && i.status === 'Approved' ? i.prints.filter((p) => p.status === 'Failed') : i.prints;
     return h('li', { class: 'card' }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), i.color),
-      h('div', { class: 'card-head' }, h('h2', {}, i.name), overall(i)),
+      h('div', { class: 'card-head' }, h(level, {}, i.name), overall(i)),
       h('dl', { class: 'facts' }, facts), i.status === 'Approved' || (i.status === 'Done' && i.quantity > 1) ? progress(i) : null,
       printLines(i, lines), h('div', { class: 'row' }, actions));
   }
@@ -388,24 +396,13 @@
   // The batch that needs attention: printing first, then scheduled, then queued
   const current = (list) => ['Printing', 'Scheduled', 'Queued'].map((s) => list.find((p) => p.status === s)).find(Boolean) || list[list.length - 1];
   function queueScreen() {
-    const all = allPrints();
-    const names = new Map(all.filter((x) => x.p.printerId).map((x) => [x.p.printerId, x.p.printer]));
-    if (onlyPrinter && onlyPrinter !== 'none' && !names.has(onlyPrinter)) onlyPrinter = '';
-    if (onlyPrinter === 'none' && !all.some((x) => !x.p.printerId)) onlyPrinter = '';
-    const cards = [];
+    const all = allPrints(), cards = [];
     for (const x of all) if (!cards.some((c) => c.p.group === x.p.group)) cards.push({ i: x.i, p: current(groupOf(x.i, x.p)) });
-    const shown = cards.filter((x) => !onlyPrinter || (x.p.printerId || 'none') === onlyPrinter);
-    const pick = h('select', { id: 'only', 'data-key': 'only', onchange: (e) => { onlyPrinter = e.target.value; show(); } },
-      h('option', { value: '' }, 'All printers'), [...names].map(([id, t]) => h('option', { value: id }, t)),
-      all.some((x) => !x.p.printerId) ? h('option', { value: 'none' }, 'No printer yet') : null);
-    pick.value = onlyPrinter;
-    const groups = ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
+    const h1 = screen('Print queue', ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
       const list = shown.filter((x) => x.p.status === s).sort((a, b) => (s === 'Scheduled' ? (a.p.when || '9').localeCompare(b.p.when || '9') : 0) || a.p.updated.localeCompare(b.p.updated));
       return list.length ? h('section', { 'aria-labelledby': 'g-' + s }, h('h2', { class: 'group ' + s, id: 'g-' + s }, icon(s), s + ' (' + list.length + ')'),
         h('ul', { class: 'list', role: 'list' }, list.map((x) => printCard(x.i, x.p)))) : null;
-    });
-    const h1 = screen('Print queue', all.length ? h('div', { class: 'field only' }, h('label', { for: 'only' }, 'Show'), pick) : null,
-      ...(shown.length ? groups : [h('div', { class: 'empty' }, h('p', {}, 'The queue is empty. Open Approved and tap Queue to add a print.'))]));
+    }) : h('div', { class: 'empty' }, h('p', {}, 'The queue is empty. Open Approved and tap Queue to add a print.')))));
     withRefresh(h1);
     return h1;
   }
@@ -664,12 +661,12 @@
       if (printer) actIn(d, go, 'move', { prints: ids, printer }, 'Printer saved.');
     } }, which.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
   }
-  function whenField(p) {
-    const input = h('input', { id: 'when', type: 'datetime-local', value: p.when || '', 'aria-describedby': 'when-hint' });
+  function whenField(p, on) {
+    const input = h('input', { id: 'when', type: 'datetime-local', value: p.when || (on ? on + 'T09:00' : ''), 'aria-describedby': 'when-hint' });
     return { input, el: h('div', { class: 'field' }, h('label', { for: 'when' }, 'Date and time (optional)'), h('p', { class: 'hint', id: 'when-hint' }, 'Just a note for you. Nothing starts by itself.'), input) };
   }
-  function scheduleDialog(i, p) {
-    const when = whenField(p), go = h('button', { type: 'submit', class: 'btn main' }, 'Schedule');
+  function scheduleDialog(i, p, on) {
+    const when = whenField(p, on), go = h('button', { type: 'submit', class: 'btn main' }, 'Schedule');
     const d = dialog('Schedule ' + i.name, h('form', { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       actIn(d, go, 'print', { print: p.id, status: 'Scheduled', when: when.input.value.slice(0, 16) }, i.name + ' is scheduled.');
@@ -874,9 +871,13 @@
           ? (on ? null : btn('Reopen', (e) => act(e.currentTarget, 'reopen', { prints: list.map((q) => q.id) }, 'Reopened. It is back in Needs cost.'), '', { 'aria-label': 'Reopen cost, ' + i.name, 'data-key': 'ro-' + p.group }))
           : btn('Enter cost', () => costDialog(i, list), 'main', { 'aria-label': 'Enter cost, ' + i.name, 'data-key': 'co-' + p.group }), licenseButton(i)));
     };
-    const h1 = screen('Costs', h('h2', { class: 'group' }, 'Needs cost (' + todo.length + ')'),
-      todo.length ? h('ul', { class: 'list', role: 'list' }, todo.map((x) => line(x, false))) : h('div', { class: 'empty' }, h('p', {}, 'Every printed item has a cost.')),
-      done.length ? h('section', {}, h('h2', { class: 'group' }, 'Finalized'), h('ul', { class: 'list', role: 'list' }, done.map((x) => line(x, true)))) : null);
+    const save = (list) => csv('print-costs', [['Model', 'Print number', 'Client', 'Printed on', 'Copies', 'Printer', 'License', 'Designer', 'Hours', ...PARTS.map(([, t]) => t), 'Total', 'Invoice'],
+      ...list.flatMap(({ i, list: prints }) => prints.map((q) => { const w = workOut(q.cost), l = licenseOf(i); return [i.name, i.number, i.person, q.printedOn, q.copies, q.printer, l.kind, l.designer, two(q.cost.hours), ...PARTS.map(([k]) => two(w[k])), two(q.cost.total), q.invoice]; }))]);
+    const h1 = screen('Costs', ...filtered([...todo.map((x) => ({ ...x, open: true })), ...done], { client: (x) => x.i.person, status: (x) => (x.open ? 'Needs cost' : 'Finalized'), printer: (x) => x.p.printer || 'Not chosen', date: (x) => x.p.printedOn || '' }, 'Printed', 'prints', (hits, on) => {
+      const a = hits.filter((x) => x.open), b = hits.filter((x) => !x.open);
+      return [h('h2', { class: 'group' }, 'Needs cost (' + a.length + ')'), a.length ? h('ul', { class: 'list', role: 'list' }, a.map((x) => line(x, false))) : h('div', { class: 'empty' }, h('p', {}, on ? 'None here.' : 'Every printed item has a cost.')),
+        b.length ? h('section', {}, h('div', { class: 'bar' }, h('h2', {}, 'Finalized (' + b.length + ')'), btn('Download (CSV)', () => save(b), '', { 'aria-label': 'Download (CSV), finalized costs', 'data-key': 'csv' })), h('ul', { class: 'list', role: 'list' }, b.map((x) => line(x, true)))) : null];
+    }));
     withRefresh(h1);
     return h1;
   }
@@ -900,7 +901,10 @@
           v.status !== 'Void' && (d.real || !data.settings.ready) ? btn('Void', () => voidDialog(v), 'danger', { ...a('Void'), 'data-key': 'iv-' + v.id }) : null));
     };
     const h1 = screen('Invoices', practice(), h('div', {}, btn('New invoice', () => { draftInvoice = { id: newId() }; show(true); }, 'main', { 'data-key': 'inew' })),
-      data.invoices.length ? h('ul', { class: 'list top-gap', role: 'list' }, data.invoices.slice().reverse().map(card2)) : h('div', { class: 'empty top-gap' }, h('p', {}, 'No invoices yet.')));
+...filtered(data.invoices.slice().reverse(), { client: (v) => v.client, status: (v) => v.status, date: (v) => String(v.created || '').slice(0, 10) }, 'Created', 'invoices', (list) => (list.length ? [h('ul', { class: 'list', role: 'list' }, list.map(card2)),
+        h('div', { class: 'top-gap' }, btn('Download (CSV)', () => csv('invoices', [['Number', 'Client', 'Created', 'Status', 'Practice only', 'Prints', 'Discount', 'Extra charge', 'Subtotal', 'Sales tax', 'Total', 'Total due', 'Due date', 'Paid on', 'Paid with'],
+          ...list.map((v) => { const d = v.details; return [v.number, v.client, v.created, v.status, d.real ? 'No' : 'Yes', d.lines.length, two(d.discount || 0), two(d.extra || 0), two(d.subtotal || 0), two(d.tax || 0), two(d.total || 0), two(d.real && v.status === 'Unpaid' ? d.total : 0), d.due, v.paidOn, v.paidWith]; })]), '', { 'aria-label': 'Download (CSV), invoices', 'data-key': 'csv' }))]
+        : h('div', { class: 'empty' }, h('p', {}, 'No invoices yet.')))));
     withRefresh(h1);
     return h1;
   }
@@ -996,11 +1000,11 @@
       h('div', { class: 'paper-head' }, h('div', {}, h('h2', {}, kind), h('p', {}, (slip ? 'For ' : 'Number ') + x.number)),
         h('div', {}, h('p', {}, 'Date: ' + day(x.created)), !slip && d.due ? h('p', {}, 'Due: ' + day(d.due)) : null, !slip && d.real && x.status !== 'Void' ? h('p', {}, x.status) : null)),
       h('div', { class: 'paper-head' }, co.name || co.address || co.contact ? block('From', [co.name, co.address, co.contact]) : null, block('For', [d.client.name, d.client.address, d.client.email, d.client.phone])),
-      h('table', {}, h('caption', { class: 'sr' }, 'Items'), h('thead', {}, h('tr', {}, col('Item'), col('Printed'), col('Copies'), slip ? null : col('Price'))),
+      h('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Items' }, h('table', {}, h('caption', { class: 'sr' }, 'Items'), h('thead', {}, h('tr', {}, col('Item'), col('Printed'), col('Copies'), slip ? null : col('Price'))),
         h('tbody', {}, d.lines.map((l) => h('tr', {}, h('td', {}, h('strong', {}, l.name), h('span', { class: 'line' }, l.color), l.designer ? h('span', { class: 'line' }, 'Design by ' + l.designer) : null),
           h('td', {}, day(l.date)), h('td', {}, String(l.copies)), slip ? null : h('td', {}, l.charge ? amount(l.amount) : 'No charge')))),
         slip ? null : h('tfoot', {}, d.discount || d.extra || d.real ? row('Subtotal', amount(d.subtotal)) : null, d.discount ? row('Discount', amount(d.discount)) : null, d.extra ? row(d.extraLabel, amount(d.extra)) : null,
-          d.real ? row(d.taxExempt ? 'Sales tax (exempt)' : 'Sales tax (' + d.taxPct + '%)', money(d.tax)) : row('Total', amount(d.total)), row('Total due', money(d.real ? d.total : 0), true))),
+          d.real ? row(d.taxExempt ? 'Sales tax (exempt)' : 'Sales tax (' + d.taxPct + '%)', money(d.tax)) : row('Total', amount(d.total)), row('Total due', money(d.real ? d.total : 0), true)))),
       d.note ? block('Note', [d.note]) : null,
       !slip && d.pay.length ? block('How to pay', d.pay.map(([a, b]) => a + (b ? ': ' + b.replace(/\n/g, ' ') : ''))) : null,
       !slip && co.cert ? h('p', { class: 'line' }, 'NY Certificate of Authority: ' + co.cert) : null);
@@ -1042,9 +1046,9 @@
         s.business ? b('Turn off', 'Run as a business', 'bizoff', (e) => act(e.currentTarget, 'settings', { values: { business: false } }, 'Back to practice mode.')) : null),
       h('p', { class: 'hint gap' }, 'Filament colors and your admin PIN are still changed in your Google Sheet.'));
   }
-  function printerForm(p) {
-    const known = data.printTypes.map((t) => t.name), other = p && !known.includes(p.type), id = p ? p.id : newId(), v = p || { make: 'Bambu Lab' };
-    formDialog(p ? 'Edit ' + p.title : 'Add a printer', [
+  function printerDefs(p) {
+    const known = data.printTypes.map((t) => t.name), other = p && !known.includes(p.type), v = p || { make: 'Bambu Lab' };
+    return [
       { id: 'make', label: 'Make', value: v.make, need: true }, { id: 'model', label: 'Model', value: v.model, need: true, hint: 'For example, P1S or A1 mini' },
       { id: 'type', label: 'Print type', kind: 'select', need: true, value: other ? 'Other' : v.type, options: [['', 'Choose one'], ...[...known, 'Other'].map((t) => [t, t])] },
       { id: 'what', label: 'What type?', value: other ? p.type : '', need: true, when: (x) => x.type === 'Other' },
@@ -1052,7 +1056,12 @@
       { id: 'price', label: 'Printer price ($)', kind: 'number', value: v.price, hint: 'Used for costs. You can leave this and the next two blank for now.' },
       { id: 'hours', label: 'Expected hours', kind: 'number', above: true, value: v.hours, hint: 'Total printing hours you expect over its life' },
       { id: 'watts', label: 'Average watts while printing', kind: 'number', value: v.watts },
-    ], 'Save printer', ({ what, ...x }) => ['printer', { id, ...x, type: x.type === 'Other' ? what : x.type, active: p ? p.active : true }, 'Printer saved.']);
+    ];
+  }
+  const toPrinter = ({ what, ...x }, id, active) => ({ id, ...x, type: x.type === 'Other' ? what : x.type, active });
+  function printerForm(p) {
+    const id = p ? p.id : newId();
+    formDialog(p ? 'Edit ' + p.title : 'Add a printer', printerDefs(p), 'Save printer', (v) => ['printer', toPrinter(v, id, p ? p.active : true), 'Printer saved.']);
   }
   function clientForm(c) {
     const v = c || {};
@@ -1072,7 +1081,7 @@
     const err = h('p', { class: 'err', role: 'alert' });
     const d = dialog('Their code', h('p', {}, 'Share this privately. It is also in the People tab of your Sheet.'), h('p', { class: 'code' }, out.newCode),
       h('div', { class: 'row' }, btn('Copy invite', async () => {
-        try { await navigator.clipboard.writeText('Print List: ' + location.origin + location.pathname + '\nYour code: ' + out.newCode); d.close(); say('Copied. Paste it into a private message.'); }
+        try { await navigator.clipboard.writeText(invite(out.newCode)); d.close(); say('Copied. Paste it into a private message.'); }
         catch { err.textContent = 'Copying is blocked here. Write the code down instead.'; }
       }, 'main'), btn('Done', () => d.close())), err);
   }
@@ -1082,11 +1091,13 @@
       'Save membership', (v) => ['membership', { id, ...v }, 'Membership saved.']);
   }
   const saveValues = (done) => (values) => ['settings', { values }, done];
-  function ratesForm() {
+  function rateDefs() {
     const n = (id, label, more = {}) => ({ id, label, kind: 'number', value: data.settings[id], need: true, ...more });
-    formDialog('Rates', [n('spoolPrice', 'Spool price ($)'), n('spoolGrams', 'Spool weight (g)', { above: true }), n('kwhRate', 'Electricity rate ($ per kWh)'), n('laborRate', 'Labor rate ($ per hour)'),
-      n('bufferPct', 'Failure buffer (%)', { most: 100, hint: 'Added to material, electricity and machine wear' }), n('packaging', 'Packaging and fees ($)', { hint: 'For each print' }), n('markupPct', 'Markup (%)', { hint: 'Built into invoice prices. Clients don’t see it.' })],
-    'Save rates', saveValues('Rates saved.'), null, 'Finalized costs and invoices keep the rates they were made with.');
+    return [n('spoolPrice', 'Spool price ($)'), n('spoolGrams', 'Spool weight (g)', { above: true }), n('kwhRate', 'Electricity rate ($ per kWh)'), n('laborRate', 'Labor rate ($ per hour)'),
+      n('bufferPct', 'Failure buffer (%)', { most: 100, hint: 'Added to material, electricity and machine wear' }), n('packaging', 'Packaging and fees ($)', { hint: 'For each print' }), n('markupPct', 'Markup (%)', { hint: 'Built into invoice prices. Clients don’t see it.' })];
+  }
+  function ratesForm() {
+    formDialog('Rates', rateDefs(), 'Save rates', saveValues('Rates saved.'), null, 'Finalized costs and invoices keep the rates they were made with.');
   }
   function companyForm() {
     const s = data.settings;
@@ -1124,6 +1135,247 @@
         btn('Add as a new request', () => { d.close(); send('new'); }), btn('Never mind', () => d.close())));
   }
 
+  /* ---------- Filters ---------- */
+  // Choices are cleared when you change screens, so nothing stays hidden by surprise.
+  let F = {}, filterOpen = false;
+  const localDay = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const KINDS = { client: ['Client', 'Everyone'], status: ['Status', 'Any status'], printer: ['Printer', 'All printers'] };
+  // all: the records. of: how to read each kind from a record. draw: turns the matching records into elements.
+  function filtered(all, of, dates, unit, draw) {
+    const box = h('div', { class: 'results' }), clear = btn('Clear filters', () => { F = {}; form.querySelectorAll('select, input').forEach((x) => { x.value = ''; }); look(); form.closest('details').querySelector('summary').focus(); });
+    const found = h('p', { role: 'status' });
+    const day2 = of.date || (() => ''), fits = (x) => Object.keys(KINDS).every((k) => !of[k] || !F[k] || of[k](x) === F[k]) && (!F.from || (day2(x) && day2(x) >= F.from)) && (!F.to || (day2(x) && day2(x) <= F.to));
+    const change = (k) => (e) => { F[k] = e.target.value; look(); };
+    const form = h('div', { class: 'three' }, Object.entries(KINDS).filter(([k]) => of[k]).map(([k, [label, any]]) => {
+      const list = [...new Set(all.map(of[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      if (F[k] && !list.includes(F[k])) list.push(F[k]);
+      const s = h('select', { id: 'by-' + k, 'data-key': 'by-' + k, onchange: change(k) }, h('option', { value: '' }, any), list.map((t) => h('option', { value: t }, t)));
+      s.value = F[k] || '';
+      return h('div', { class: 'field' }, h('label', { for: 'by-' + k }, label), s);
+    }), dates ? [['from', ' from'], ['to', ' through']].map(([k, t]) => h('div', { class: 'field' }, h('label', { for: 'by-' + k }, dates + t), h('input', { id: 'by-' + k, 'data-key': 'by-' + k, type: 'date', value: F[k] || '', onchange: change(k) }))) : null);
+    function look() {
+      const list = all.filter(fits), on = Object.values(F).some(Boolean);
+      found.textContent = on ? list.length + ' of ' + all.length + ' ' + unit : '';
+      clear.hidden = !on;
+      box.replaceChildren(...[draw(list, on)].flat().filter(Boolean));
+      if (on && !list.length) box.replaceChildren(h('div', { class: 'empty' }, h('p', {}, 'Nothing matches these filters.')));
+    }
+    look();
+    if (!all.length) return [box];
+    return [h('details', { class: 'more filters', open: filterOpen, ontoggle: (e) => { filterOpen = e.target.open; } }, h('summary', { class: 'btn', 'data-key': 'filter' }, 'Filter'), form), h('div', { class: 'hits' }, found, clear), box];
+  }
+
+  /* ---------- Spreadsheet download ---------- */
+  function csv(name, rows) {
+    const cell = (v) => { let t = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(t) && Number.isNaN(Number(t))) t = "'" + t; return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const url = URL.createObjectURL(new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+    const a = h('a', { href: url, download: name + '-' + data.today + '.csv' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    say('Downloaded ' + (rows.length - 1) + (rows.length === 2 ? ' row.' : ' rows.'));
+  }
+  const two = (n) => (Math.round((n + 1e-9) * 100) / 100).toFixed(2);
+
+  /* ---------- Calendar ---------- */
+  let month = '', chosen = '', asList = false;
+  const long = (d) => { const m = d.split('-').map(Number); return new Date(m[0], m[1] - 1, m[2]).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+  const monthName = (m) => new Date(+m.slice(0, 4), m.slice(5) - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
+  // Scheduled prints go on their day, printing ones on today, printed ones on the day they finished.
+  const dateOf = (p) => (p.status === 'Scheduled' ? String(p.when || '').slice(0, 10) : p.status === 'Printing' ? data.today : p.status === 'Printed' ? p.printedOn || localDay(p.updated) : '');
+  const late = (p) => p.status === 'Scheduled' && !!p.when && dateOf(p) < data.today;
+  const kind = (p) => (late(p) ? 'Late' : p.status);
+  const KIND_TEXT = { Late: 'Past its date', Scheduled: 'Scheduled', Printing: 'Printing', Printed: 'Printed' };
+  function calendarScreen() {
+    const admin = data.me.role === 'Admin';
+    if (!month) month = data.today.slice(0, 7);
+    const flip = (n) => { const d = new Date(+month.slice(0, 4), month.slice(5) - 1 + n, 1); month = n ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') : data.today.slice(0, 7); chosen = ''; show(); hear(monthName(month)); };
+    const view = (list, text) => btn(text, () => { asList = list; chosen = ''; show(); }, '', { 'aria-pressed': String(asList === list), 'data-key': 'cal-' + text });
+    const all = allPrints();
+    const draw = (hits) => {
+      const dated = hits.filter((x) => dateOf(x.p)), loose = hits.filter((x) => !dateOf(x.p));
+      const on = (d) => dated.filter((x) => dateOf(x.p) === d).sort((a, b) => String(a.p.when).localeCompare(String(b.p.when)));
+      const items = (list) => {
+        const seenIt = new Set(), out = [];
+        for (const x of list) { const k = admin ? x.p.group + x.p.status : x.i.id; if (!seenIt.has(k)) { seenIt.add(k); out.push(admin ? printCard(x.i, x.p) : card(x.i, 'h3')); } }
+        return h('ul', { class: 'list', role: 'list' }, out);
+      };
+      const parts = [];
+      if (asList) {
+        const days = [...new Set(dated.map((x) => dateOf(x.p)))].filter((d) => d.startsWith(month)).sort();
+        parts.push(...(days.length ? days.map((d) => h('section', {}, h('h2', { class: 'group' }, long(d) + (d === data.today ? ' (today)' : '')), items(on(d)))) : [h('div', { class: 'empty' }, h('p', {}, 'Nothing in this month.'))]));
+      } else {
+        parts.push(grid(on, admin), h('ul', { class: 'legend', role: 'list', 'aria-label': 'What the colors mean' }, Object.keys(KIND_TEXT).map((k) => h('li', {}, h('span', { class: 'chip ' + k }, icon(k), KIND_TEXT[k])))));
+        if (chosen) { const l = on(chosen); parts.push(h('section', {}, h('h2', { class: 'group', id: 'day', tabindex: '-1' }, long(chosen)), l.length ? items(l) : h('div', { class: 'empty' }, h('p', {}, 'Nothing on this day.')))); } else parts.push(h('p', { class: 'hint' }, 'Tap a day to see its prints.'));
+      }
+      if (loose.length) {
+        parts.push(h('section', {}, h('h2', { class: 'group' }, 'No date yet (' + loose.length + ')'), h('ul', { class: 'prints', role: 'list' }, loose.map((x) => h('li', {}, badge(x.p.status),
+          h('span', { class: 'grow' }, x.i.name + ', ' + copies(x.p.copies) + (admin ? ' for ' + x.i.person : '')),
+          admin && x.p.printerId ? btn('Schedule', () => scheduleDialog(x.i, x.p, chosen >= data.today ? chosen : ''), '', { 'aria-label': 'Schedule, ' + x.i.name + ', ' + copies(x.p.copies), 'data-key': 'cs-' + x.p.id }) : null)))));
+      }
+      return parts;
+    };
+    const h1 = screen('Calendar', h('div', { class: 'row', role: 'group', 'aria-label': 'Show as' }, view(false, 'Month'), view(true, 'List')),
+      h('div', { class: 'monthbar' }, btn('‹', () => flip(-1), '', { 'aria-label': 'Previous month', 'data-key': 'prev' }), h('h2', {}, monthName(month)), btn('›', () => flip(1), '', { 'aria-label': 'Next month', 'data-key': 'next' }),
+        month === data.today.slice(0, 7) ? null : btn('This month', () => flip(0), '', { 'data-key': 'now' })),
+      ...filtered(all, { ...(admin ? { client: (x) => x.i.person } : {}), status: (x) => (KIND_TEXT[kind(x.p)] || x.p.status), printer: (x) => x.p.printer || '' }, '', 'prints', draw));
+    withRefresh(h1);
+    return h1;
+  }
+  function grid(on, admin) {
+    const y = +month.slice(0, 4), m = +month.slice(5), first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate(), rows = [];
+    const cell = (n) => {
+      if (n < 1 || n > days) return h('td', { class: 'off' });
+      const d = month + '-' + String(n).padStart(2, '0'), list = on(d), some = list.length > 3 ? list.slice(0, 2) : list;
+      const d2 = new Date(y, m - 1, n), rest = (x) => (admin ? ', ' + x.i.name : '') + ', ' + KIND_TEXT[kind(x.p)].toLowerCase() + '. ';
+      const sr = (t) => h('span', { class: 'sr' }, t);
+      return h('td', { class: d === data.today ? 'today' : '' }, h('button', { type: 'button', 'data-key': 'd-' + d, 'aria-pressed': String(chosen === d),
+        onclick: () => { chosen = d; show(); const t = $('day'); if (t) t.focus(); } }, h('span', { class: 'date' }, String(n)), sr(' ' + d2.toLocaleDateString([], { month: 'long' }) + ', ' + d2.toLocaleDateString([], { weekday: 'long' }) + (d === data.today ? ', today' : '') + '. ' + (list.length ? '' : 'Nothing.')),
+      some.map((x) => h('span', { class: 'chip ' + kind(x.p) }, icon(kind(x.p)), h('span', {}, admin ? x.i.person : x.i.name), sr(rest(x)))), list.length > some.length ? h('span', { class: 'extra' }, '+' + (list.length - some.length) + ' more') : null));
+    };
+    for (let n = 1 - first; n <= days; n += 7) rows.push(h('tr', {}, [0, 1, 2, 3, 4, 5, 6].map((k) => cell(n + k))));
+    return h('table', { class: 'cal' }, h('caption', { class: 'sr' }, monthName(month) + '. Choose a day to see its prints.'),
+      h('thead', {}, h('tr', {}, ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => h('th', { scope: 'col' }, h('span', { 'aria-hidden': 'true' }, d.slice(0, 3)), h('span', { class: 'sr' }, d))))), h('tbody', {}, rows));
+  }
+
+  /* ---------- Help for each screen ---------- */
+  const HELP = {
+    signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
+    mine: ['My requests', ['Everything you asked for is here, with where it is now.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
+    add: ['Add', ['In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
+    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Change lets you fix the quantity, color or name first.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.']],
+    approved: ['Approved', ['These are approved but not on a printer yet.', 'Tap Queue to choose a printer and how many fit in one print. Larger orders split into batches for you.', 'Failed copies come back here so you can queue them again.']],
+    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule is only a note for you. Nothing starts by itself.', 'More options has printer changes, Preview and moving a print back.']],
+    calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
+    finished: ['Finished', ['Printed and declined requests are here.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
+    costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
+    invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
+    settings: ['Settings', ['Printers, clients, rates, memberships and company details are kept here.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.']],
+    app: ['Using the app', ['Install it from Chrome: open the menu, then Add to Home screen.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'A bar at the top tells you when there’s a new version.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
+  };
+  const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
+  function helpDialog(k) {
+    const go = (text, fn, cls) => btn(text, () => { d.close(); fn(); }, cls);
+    const d = dialog('Help: ' + HELP[k][0], tips(k), h('div', { class: 'row' }, btn('Close', () => d.close(), 'main'),
+      data ? go('All help', () => { tab = 'help'; paper = null; draftInvoice = null; show(true); }) : null, data ? go('Quick walkthrough', () => tour(0)) : null,
+      data && data.me.role === 'Admin' ? go('Run setup', () => setup()) : null));
+  }
+  function helpScreen() {
+    const admin = data.me.role === 'Admin', pages = [...TABS[data.me.role].map(([k]) => k), ...(admin ? ['settings'] : []), 'app'];
+    return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null),
+      ...pages.map((k) => h('section', {}, h('h2', { class: 'group' }, HELP[k][0]), tips(k))),
+      h('p', { class: 'hint gap' }, 'You have version ' + VERSION + '.'), btn('Check for updates', () => checkUpdate(true), '', { 'data-key': 'upd' }));
+  }
+
+  /* ---------- Quick walkthrough ---------- */
+  const ul = (...t) => h('ul', { class: 'tips' }, t.map((x) => h('li', {}, x)));
+  const para = (t) => h('p', {}, t);
+  const TOUR = {
+    Client: [
+      ['Ask for a 3D print in seconds', () => [para('Find something you like on MakerWorld and send it here.'), ul('No need to text links or explain which one you meant.', 'You can see where your print is at any time.', 'Only you and the person printing see your requests.')]],
+      ['1. Share a model', () => [para('On MakerWorld, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
+      ['2. Say what you want', () => [para('Choose how many and what color, and add a note if you need to. Then tap Send request.')]],
+      ['3. Follow along', () => [para('My requests shows each step, from review to printed. Calendar shows when your prints are planned.')]],
+    ],
+    Admin: [
+      ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
+      ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
+      ['2. Queue it on a printer', () => [para('Choose the printer and how many fit in one print. Copy the print number into Bambu Handy to start it.')]],
+      ['3. Track and plan', () => [para('Move prints from Queued to Scheduled, Printing and Printed. The calendar shows it all by day.')]],
+      ['4. Costs and invoices', () => [para('Enter the time and grams when a print finishes, and the app works out the cost. Invoices stay practice only until you set up as a business.')]],
+    ],
+  };
+  const tourKey = () => 'tour.' + data.me.role + '.' + data.me.name;
+  // One dialog whose contents change from step to step
+  function steps(title) {
+    const d = dialog(title); d.classList.add('steps');
+    return { d, page(head, note, at, of, body, buttons) {
+      d.replaceChildren(h('h2', { id: 'dlg-title', tabindex: '-1' }, head), h('p', { class: 'step-no' }, note), h('progress', { max: String(of), value: String(at), 'aria-hidden': 'true' }), ...body.flat().filter(Boolean), h('div', { class: 'row top-gap' }, buttons));
+      d.querySelector('progress').value = at; d.scrollTop = 0; d.querySelector('h2').focus();
+    } };
+  }
+  function tour(at) {
+    const list = TOUR[data.me.role], w = steps('Quick walkthrough'), key = tourKey();
+    w.d.addEventListener('close', () => box.set(localStorage, key, 1));
+    const go = (n) => {
+      const last = n === list.length - 1, todo = last && setupLeft().length;
+      w.page(list[n][0], 'Card ' + (n + 1) + ' of ' + list.length, n + 1, list.length, list[n][1](), [n ? btn('Back', () => go(n - 1)) : null, last ? null : btn('Skip', () => w.d.close()),
+        last ? btn('Done', () => w.d.close(), todo ? '' : 'main') : btn('Next', () => go(n + 1), 'main'), todo ? btn('Set up the app', () => { w.d.close(); setup(); }, 'main') : null]);
+    };
+    go(at);
+  }
+
+  /* ---------- Setup wizard: every step saves a real setting ---------- */
+  const setupLeft = () => (data.me.role !== 'Admin' ? [] : [data.printers.some((p) => p.active) ? '' : 'add a printer', data.clients.some((c) => c.active) ? '' : 'add a client'].filter(Boolean));
+  function setupCard() {
+    const todo = setupLeft();
+    if (!todo.length || box.get(localStorage, 'setup')) return null;
+    return h('div', { class: 'card flat' }, h('h2', {}, 'Finish setting up'), para('Still to do: ' + todo.join(' and ') + '.'), h('div', { class: 'row' }, btn('Continue setup', () => setup(), 'main', { 'data-key': 'setup' }), btn('Hide this', () => { box.set(localStorage, 'setup', 1); show(true); })));
+  }
+  function setup() {
+    const w = steps('Set up'), OF = 3;
+    const problem = (t, good) => { const old = w.d.querySelector('.told'); if (old) old.remove(); const p = h('p', { class: (good ? 'found' : 'problem') + ' told', role: good ? 'status' : 'alert' }, t); w.d.querySelector('.row.top-gap').before(p); p.scrollIntoView({ block: 'nearest' }); };
+    // A small form inside a step. save(values) returns [action, body].
+    const part = (defs, label, save, after) => {
+      const fields = defs.map(field), values = () => Object.fromEntries(fields.map((f) => [f.id, f.get()]));
+      const look = () => { const v = values(); fields.forEach((f) => { if (f.when) f.el.hidden = !f.when(v); }); };
+      const go = h('button', { type: 'submit', class: 'btn main' }, label);
+      const form = h('form', { novalidate: true, oninput: look, onchange: look, onsubmit: async (e) => {
+        e.preventDefault();
+        if (!checkAll(fields)) return;
+        const out = await act(go, ...save(values()));
+        if (out) after(out, values()); else if (w.d.isConnected) problem(lastProblem);
+      } }, fields.map((f) => f.el), h('div', {}, go));
+      look();
+      return form;
+    };
+    const page = (n, head, body, done) => w.page(head, 'Step ' + n + ' of ' + OF, n, OF, body, [n > 1 ? btn('Back', () => PAGES[n - 1]()) : null, btn('Finish later', () => w.d.close()), btn(done ? 'Next' : 'Skip', () => PAGES[n + 1](), done ? 'main' : '')]);
+    const again = (label, form, open) => (open ? form : h('details', { class: 'more' }, h('summary', { class: 'btn' }, label), form));
+    const PAGES = {
+      1: (said) => {
+        const on = data.printers.filter((p) => p.active), id = newId();
+        page(1, 'Your printers', [para('Add each printer you use. You choose one when you queue a print.'), on.length ? h('div', {}, h('h3', {}, 'Added'), ul(...on.map((p) => p.title + ', ' + p.type))) : null,
+          again('Add another printer', part(printerDefs(null), 'Add printer', (v) => ['printer', toPrinter(v, id, true)], () => PAGES[1]('Printer added.')), !on.length)], on.length);
+        if (said) problem(said, true);
+      },
+      2: (said) => {
+        page(2, 'Your rates', [para('These fill in your costs for you. The numbers here are what’s saved now, so change only what’s different.'), part(rateDefs(), 'Save rates', (values) => ['settings', { values }], () => PAGES[3]('Rates saved.'))], false);
+        if (said) problem(said, true);
+      },
+      3: (said, code) => {
+        const on = data.clients.filter((c) => c.active);
+        const err = h('p', { class: 'err', role: 'alert' });
+        page(3, 'Your clients', [para('Add anyone who will send you requests. Each person gets their own code.'), code ? h('div', { class: 'sub-box' }, h('h3', {}, 'Code for ' + code[0]), h('p', { class: 'code' }, code[1]), para('Share it privately.'), btn('Copy invite', async () => {
+          try { await navigator.clipboard.writeText(invite(code[1])); problem('Copied. Paste it into a private message.', true); } catch { err.textContent = 'Copying is blocked here. Write the code down instead.'; } }), err) : null,
+        on.length ? h('div', {}, h('h3', {}, 'Added'), ul(...on.map((c) => c.name))) : null,
+        again('Add another client', part([{ id: 'name', label: 'Name', need: true, hint: 'A first name or nickname is fine. It can’t be changed later.' }], 'Add client', (v) => ['client', { ...v, billingName: '', email: '', phone: '', address: '', waiveMarkup: false, taxExempt: false, taxPct: null, isNew: true }],
+          (out, v) => PAGES[3]('Client added.', out.newCode ? [v.name, out.newCode] : null)), !on.length)], on.length);
+        if (said) problem(said, true);
+      },
+      4: () => {
+        const todo = setupLeft();
+        w.page(todo.length ? 'Good start' : 'You’re ready', 'Setup', OF, OF, [para(todo.length ? 'You can ' + todo.join(' and ') + ' any time from Review or Settings.' : 'Requests will arrive in Review. You can also add your own prints from Add.')], [btn('Back', () => PAGES[3]()), btn('Done', () => w.d.close(), 'main')]);
+      },
+    };
+    PAGES[1]();
+  }
+  const invite = (code) => 'Print List: ' + location.origin + location.pathname + '\nYour code: ' + code;
+
+  /* ---------- Updates ---------- */
+  async function checkUpdate(asked) {
+    try {
+      const res = await fetch('app.js', { cache: 'no-cache' }), m = /const VERSION = (\d+);/.exec(await res.text());
+      if (!res.ok || !m) throw new Error();
+      if (Number(m[1]) !== VERSION) updateBar(); else if (asked) say('You have the latest version.');
+    } catch { if (asked) say('Could not check. Connect to the internet, then try again.'); }
+  }
+  const updateRoom = h('div', { role: 'status', class: 'update-room' });
+  document.body.insertBefore(updateRoom, document.querySelector('.top'));
+  function updateBar() {
+    if (!updateRoom.firstChild) updateRoom.append(h('div', { class: 'update' }, h('span', {}, 'A new version is ready.'), btn('Update now', () => location.reload(), 'main')));
+  }
+  // Opens once for each person on each device, but never on top of a link that was just shared.
+  function welcome() { if (data && !draft && !document.querySelector('dialog[open]') && !box.get(localStorage, tourKey())) tour(0); }
+
   /* ---------- Start ---------- */
   async function start() {
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(API_URL)) {
@@ -1132,7 +1384,7 @@
     }
     if (!token) { signIn(); return; }
     screen('Loading your list');
-    try { take(await api('list')); show(true); }
+    try { take(await api('list')); show(true); welcome(); }
     catch (e) {
       if (e.code === 'auth') return;
       screen('The list did not load', h('p', { class: 'problem', role: 'alert' }, e.message),
@@ -1140,7 +1392,8 @@
     }
   }
   setInterval(() => { if (data && document.visibilityState === 'visible') refresh(true); }, 45000);
-  document.addEventListener('visibilitychange', () => { if (data && document.visibilityState === 'visible') refresh(true); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; checkUpdate(); if (data) refresh(true); });
+  setTimeout(() => checkUpdate(), 4000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* works without it */ });
   start();
 })();

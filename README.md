@@ -12,16 +12,16 @@ Do this once, on a computer. Unzip the folder first.
 3. Delete what is in the editor, paste in all of `Code.gs`, and save.
 4. Close the Sheet's browser tab and open the Sheet again. After a few seconds, a **Print List** menu appears next to Help. Choose **Print List > Set up tabs**.
 5. Google asks for permission. You may see "Google hasn't verified this app", because the app is your own script. Choose **Advanced**, then continue to your project, then **Allow**. If no tabs appear afterward, choose **Set up tabs** once more.
-6. You should now see three new tabs: People, Colors and Requests. In **People**, replace the sample names and codes.
+6. You should now see new tabs, including People, Colors and Requests. In **People**, replace the sample names and codes.
 
 Rules for the People tab:
 
 - Every code needs at least 6 letters or numbers, and no two people can share one.
-- Pick codes that aren't birthdays, and make your parent PIN 8 or more.
-- To add a child, add a row. Set Role to Child and tick Active.
+- Pick codes that aren't birthdays, and make your admin PIN 8 or more.
+- To add a client later, use **Settings > Add a client** in the app. It makes the code for you.
 - First names or nicknames are enough.
 
-**Never share this Sheet with the kids. It shows every code.**
+**Never share this Sheet with clients. It shows every code.**
 
 ## Part 2: Turn the script on
 
@@ -47,13 +47,14 @@ Rules for the People tab:
 
 Copying the link and tapping **Paste link** in the app also works.
 
-### Open in Handy
+## Updating to version 4
 
-On the phone you print from, approve a request, open **Queue**, and tap **Open in Handy**. If it opens the browser instead:
+1. In your `print-list` repository, choose **Add file > Upload files**.
+2. Upload `app.js`, `style.css`, `sw.js` and `README.md`, then commit.
 
-1. Go to **Settings > Apps > Bambu Handy > Open by default** (wording varies by phone).
-2. Turn on **Open supported links**. If you see **Add link**, tick any makerworld.com addresses.
-3. Try again. If it still opens the browser, use **Copy number** and paste it into Handy's search.
+Leave `config.js` alone, since it holds your address. The Google script does not change in this version.
+
+New in version 4: help on every screen, a quick walkthrough, a setup wizard, a calendar, filters, spreadsheet downloads, an update notice, tinted rows and better large-text layouts.
 
 ## Everyday changes
 
@@ -69,8 +70,8 @@ On the phone you print from, approve a request, open **Queue**, and tap **Open i
 ## What is and isn't private
 
 - The website and the script's address are public. They contain no names, codes or requests.
-- The list only opens with a code. Children see their own requests, and a parent sees everyone's.
-- Ten wrong codes in a row pause new sign-ins for about 15 minutes. Kids and parents are counted separately, and anyone already signed in is unaffected.
+- The list only opens with a code. Clients see their own requests, and the admin sees everyone's.
+- Ten wrong codes in a row pause new sign-ins for about 15 minutes. Clients and the admin are counted separately, and anyone already signed in is unaffected.
 - On a shared device, untick **Keep me signed in** or tap **Sign out** when you finish.
 - MakerWorld itself is not filtered.
 
