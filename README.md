@@ -47,31 +47,26 @@ Rules for the People tab:
 
 Copying the link and tapping **Paste link** in the app also works.
 
-## Updating to version 7
+## Updating to version 9
 
-1. In your `print-list` repository, choose **Add file > Upload files**.
-2. Upload `app.js`, `sw.js` and `README.md`, then commit.
-
-Leave `config.js` alone, since it holds your address.
-
-New in version 7: the Add screen has a **Find a print on MakerWorld** button.
-
-New in version 6: **Fix name** turns a pasted MakerWorld link into the title. The Google script is the same as in version 5.
-
-If you are coming from version 4 or earlier, you also need the version 5 script. Do the script first, and upload `style.css` too:
+This version needs the new Google script. Do the script first:
 
 1. In the Google Sheet, choose **Extensions > Apps Script** and open `Code.gs`.
 2. Select everything, paste in the new `Code.gs`, and save.
 3. Choose **Deploy > Manage deployments**, tap the pencil, set Version to **New version**, then **Deploy**. The address stays the same.
-4. Then upload the website files as above. Until both are done, the app says it is out of date.
+4. In your `print-list` repository, choose **Add file > Upload files**. Upload `app.js`, `style.css`, `sw.js` and `README.md`, then commit.
 
-The Sheet updates itself the first time someone opens the app. It copies the Prints tab first, as **Prints backup 3**.
+Leave `config.js` alone, since it holds your address. Until both parts are done, the app says it is out of date.
 
-New in version 5:
+The Sheet updates itself the first time someone opens the app. It copies the Prints tab first, as **Prints backup 4**.
 
-- A scheduled print holds its printer for its estimated time (at least 30 minutes) plus a gap you choose in **Settings > Scheduling**. Overlaps are refused by the script itself.
-- Names come from the link, the shared title or an earlier request for the same model. If there is none, you can type one.
-- The calendar works for clients.
+New in version 9:
+
+- Tick the other printers a print would work on. The Queue screen then suggests moves that start it sooner. Nothing moves by itself.
+- Each printer has a limit for copies in one print (10 to start), and larger orders split into batches.
+- **Settings** sections open like drop-downs, and longer forms keep extras under **More options**.
+- **Settings > What you use** hides the calendar, costs or invoices if you don't need them.
+- **Quiet time**, starting as 9:00 PM to 7:00 AM with 30 minutes to spare, and **What fits next** on the Queue screen.
 
 ## Everyday changes
 

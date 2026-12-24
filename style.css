@@ -147,13 +147,17 @@ dialog h2 { margin-bottom: .75rem; }
 .notice:empty { visibility: hidden; padding: 0; }
 
 .field label.check { display: flex; margin: 0; }
-input[type=date] { font: inherit; width: 100%; min-width: 0; min-height: 3rem; padding: .5rem .625rem; border: 2px solid var(--edge); border-radius: .625rem; background: var(--card); color: var(--ink); }
+input[type=date], input[type=time] { font: inherit; width: 100%; min-width: 0; min-height: 3rem; padding: .5rem .625rem; border: 2px solid var(--edge); border-radius: .625rem; background: var(--card); color: var(--ink); }
 .card.st .prints .badge { padding-inline: .625rem; }
 .nav button { padding-inline: .75rem; }
 .top-gap { margin-top: .875rem; }
 .stack { display: grid; gap: 1rem; }
 .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); gap: .75rem; align-items: end; }
 .spools { display: grid; gap: .75rem; }
+.pick { background: var(--go-bg); border-radius: .625rem; padding: .5rem .875rem; margin: .625rem 0; }
+.fit h3 { margin: 0 0 .25rem; }
+.fit p { margin: 0 0 .5rem; }
+.fit .pick { margin: .5rem 0; }
 .sub-box { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: .875rem; }
 fieldset.sub-box legend { float: left; width: 100%; margin-bottom: .5rem; }
 fieldset.sub-box .three { clear: both; }
@@ -206,7 +210,7 @@ fieldset.sub-box > .btn { margin-top: .75rem; }
 .cal .extra { font-size: .75rem; font-weight: 700; }
 .chip { display: flex; align-items: center; gap: 2px; font-size: .75rem; font-weight: 700; line-height: 1.35; border-radius: .25rem; padding: 1px 2px; color: var(--tone); background: var(--tint); }
 .cal .chip > span { overflow: hidden; white-space: nowrap; min-width: 0; }
-.Late, .Clash { --tone: var(--f); --tint: var(--f-bg); }
+.Late, .Clash, .Quiet { --tone: var(--f); --tint: var(--f-bg); }
 .legend { list-style: none; margin: .75rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .legend .chip { font-size: .9375rem; padding: .125rem .5rem; gap: .35rem; }
 #day:focus, dialog h2:focus { outline: none; }
@@ -221,6 +225,20 @@ progress::-webkit-progress-value { background: var(--act); }
 progress::-moz-progress-bar { background: var(--act); }
 .steps .more form { margin-top: 1rem; }
 .update { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem 1rem; padding: .625rem 1rem; background: var(--q-bg); color: var(--q); font-weight: 700; }
+
+.fold { border: 1px solid var(--line); border-radius: .75rem; background: var(--card); margin-top: .75rem; }
+.fold > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .75rem; min-height: 3.25rem; padding: .625rem 1rem; cursor: pointer; list-style: none; border-radius: .75rem; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: 1.125rem; }
+.fold > summary .brief { color: var(--soft); flex: 1 1 8rem; }
+.fold > summary::after { content: "\25BE" / ""; font-weight: 700; }
+.fold[open] > summary::after { content: "\25B4" / ""; }
+.fold > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.inside { padding: .25rem 1rem 1rem; }
+.bottom-gap { margin-bottom: .75rem; }
+.inside .card .bottom-gap { margin: .75rem 0 0; }
+.fit h4 { margin: .75rem 0 .25rem; font-size: 1rem; }
+.more .stack { margin-top: .875rem; }
 
 @media print {
   .update, .scroll::-webkit-scrollbar { display: none; }
