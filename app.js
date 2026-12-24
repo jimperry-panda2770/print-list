@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const VERSION = 5; // keep in step with CACHE in sw.js
+  const VERSION = 7; // keep in step with CACHE in sw.js
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -382,15 +382,15 @@
     const actions = [];
     if (parent && i.status === 'Requested') {
       actions.push(btn('Approve', set('Approved', i.name + ' is approved.'), 'main', { ...named('Approve'), ...key('approve') }),
-        preview(i.link, i.name), change, licenseButton(i), btn('No thanks', () => declineDialog(i), '', { ...named('No thanks'), ...key('decline') }));
+        preview(i.link, i.name), fixButton(i), change, licenseButton(i), btn('No thanks', () => declineDialog(i), '', { ...named('No thanks'), ...key('decline') }));
     } else if (parent && i.status === 'Approved') {
-      actions.push(btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), preview(i.link, i.name), change, licenseButton(i), committed(i) ? null : review);
+      actions.push(btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), preview(i.link, i.name), fixButton(i), change, licenseButton(i), committed(i) ? null : review);
     } else if (parent) {
       actions.push(i.status === 'Done'
         ? btn('Print again', (e) => act(e.currentTarget, 'again', { id: i.id, newId: newId() }, i.name + ' is approved again.'), '', { ...named('Print again'), ...key('again') }) : review,
-      preview(i.link, i.name), licenseButton(i), btn('Delete', () => removeDialog(i), 'danger', { ...named('Delete'), ...key('delete') }));
+      preview(i.link, i.name), fixButton(i), licenseButton(i), btn('Delete', () => removeDialog(i), 'danger', { ...named('Delete'), ...key('delete') }));
     } else {
-      actions.push(preview(i.link, i.name));
+      actions.push(preview(i.link, i.name), fixButton(i));
       if (i.status === 'Requested') actions.push(change, btn('Cancel request', () => removeDialog(i), 'danger', { ...named('Cancel request'), ...key('delete') }));
     }
     const lines = parent && i.status === 'Approved' ? i.prints.filter((p) => p.status === 'Failed') : i.prints;
@@ -545,7 +545,7 @@
     const start = b(many ? 'Start batch ' + nth : 'Start printing', 'start', (e) => startPrint(e.currentTarget, i, p));
     const one = b(many ? 'Mark batch printed' : 'Mark printed', 'done', (e) => markPrinted(e.currentTarget, i, [p]), printing ? 'main' : '');
     const printer = (cls) => b(p.printer ? 'Change printer' : 'Choose printer', 'move', () => printerDialog(i, p, ids(open)), cls);
-    const main = [], more = [preview(i.link, i.name)];
+    const main = [], more = [preview(i.link, i.name), fixButton(i)];
     if (open.length) {
       if (!p.printerId) main.push(printer('main'), one);
       else if (printing) main.push(one, b(many ? 'Batch failed' : 'Print failed', 'fail', () => failDialog(i, p), 'danger'));
@@ -694,6 +694,8 @@
       say(parent ? label + ' is approved.' : label + ' was sent for review.');
     }
     const form = h('form', { novalidate: true, oninput: keep, onchange: keep, onsubmit: (e) => { e.preventDefault(); send(); } },
+      h('div', { class: 'field' }, h('p', { class: 'hint', id: 'find-hint' }, 'Don’t have a model yet? Find one, then share it to Print List or copy its link.'),
+        h('div', {}, h('a', { class: 'btn', href: 'https://makerworld.com/en', target: '_blank', rel: 'noopener noreferrer', 'aria-describedby': 'find-hint', 'data-key': 'find' }, 'Find a print on MakerWorld', h('span', { class: 'sr' }, ' (opens separately)')))),
       h('div', { class: 'field' }, h('label', { for: 'link' }, 'MakerWorld link'), h('p', { class: 'hint', id: 'link-hint' }, 'Paste the link or the print number.'), h('div', { class: 'row' }, link, paste), err),
       found, who && who.el, name.el, qty.el, color.el, note.el, h('div', {}, go));
     const h1 = screen(parent ? 'Add a print' : 'Add a request',
@@ -729,17 +731,58 @@
       p.scrollIntoView({ block: 'center' });
     }
   }
+  // A name box that also takes the model's MakerWorld link and turns it into the title
+  function nameField(i, value) {
+    const f = textField('name', 'Name', value, 1000, 'Type a name, or paste this model’s full MakerWorld link.');
+    const err = h('p', { class: 'err', id: 'name-err', role: 'alert' }), good = h('p', { class: 'hint', role: 'status' });
+    f.input.setAttribute('aria-describedby', 'name-hint name-err');
+    const wrong = (t) => { err.textContent = t; t ? f.input.setAttribute('aria-invalid', 'true') : f.input.removeAttribute('aria-invalid'); return !t; };
+    function look() {
+      const v = f.input.value; good.textContent = '';
+      if (!/https?:\/\/|makerworld\.com/i.test(v)) return wrong('');
+      const l = readLink(v);
+      if (!l) return wrong('That is not a MakerWorld model link.');
+      if (l.number !== i.number) return wrong('That link is for a different model, number ' + l.number + '. This one is ' + i.number + '.');
+      const title = l.name || titleIn(v);
+      if (!title) return wrong('This link has only the number too. Open the model with Preview, then copy the link from there.');
+      f.input.value = title; good.textContent = 'Name filled in from the link.';
+      return wrong('');
+    }
+    f.input.addEventListener('input', look);
+    const paste = navigator.clipboard && navigator.clipboard.readText ? btn('Paste link', async () => {
+      const before = f.input.value;
+      try { f.input.value = (await navigator.clipboard.readText()).slice(0, 1000); } catch { wrong('Pasting is blocked here. Press and hold in the name box, then choose Paste.'); return; }
+      if (!f.input.value.trim()) { f.input.value = before; wrong('Nothing is copied yet.'); return; }
+      look(); f.input.focus();
+    }) : null;
+    f.el.append(err, good);
+    return { ...f, paste, get: () => f.input.value.trim(), check(need) {
+      if (!look() || (need && !f.input.value.trim() && !wrong('Type a name, or paste the link.')) || (f.input.value.trim().length > data.limits.maxName && !wrong('Keep the name to ' + data.limits.maxName + ' characters or fewer.'))) { f.input.focus(); return false; }
+      return true;
+    } };
+  }
+  function fixDialog(i) {
+    const name = nameField(i, ''), go = h('button', { type: 'submit', class: 'btn main' }, 'Save name');
+    const d = dialog('Fix name of ' + i.name, h('p', {}, 'Tap Preview, copy the link from the model’s page on MakerWorld, then come back and paste it here.'), h('div', { class: 'row' }, preview(i.link, i.name), name.paste),
+      h('form', { class: 'top-gap', novalidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        if (name.check(true)) actIn(d, go, 'edit', { id: i.id, name: name.get(), quantity: i.quantity, color: i.color, note: i.note }, 'Name saved.');
+      } }, name.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
+  }
+  // Only for requests still called "Model 12345", and only while this person may change them
+  const fixButton = (i) => (plainName(i.name) && (data.me.role === 'Admin' || i.status === 'Requested') ? btn('Fix name', () => fixDialog(i), '', { 'aria-label': 'Fix name, ' + i.name, 'data-key': 'fix-' + i.id }) : null);
   function editDialog(i) {
-    const name = textField('name', 'Name', i.name, data.limits.maxName);
+    const name = nameField(i, i.name);
     const qty = quantityField(i.quantity, Math.max(1, committed(i)));
     const color = colorField(i.color);
     const note = textField('note', 'Note (optional)', i.note, data.limits.maxNote);
     const go = h('button', { type: 'submit', class: 'btn main' }, 'Save changes');
     const d = dialog('Change ' + i.name, h('form', { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
+      if (!name.check(false)) return;
       const n = qty.check();
       if (!n) { qty.input.focus(); return; }
-      actIn(d, go, 'edit', { id: i.id, name: name.input.value, quantity: n, color: color.get(), note: note.input.value }, 'Changes saved.');
+      actIn(d, go, 'edit', { id: i.id, name: name.get(), quantity: n, color: color.get(), note: note.input.value }, 'Changes saved.');
     } }, name.el, qty.el, color.el, note.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
   }
   /* Printer choice, with a heads-up that never blocks */
@@ -1396,9 +1439,9 @@
   /* ---------- Help for each screen ---------- */
   const HELP = {
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
-    mine: ['My requests', ['Everything you asked for is here, with where it is now.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
-    add: ['Add', ['In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Some links have no name in them. Tap Preview to see the model, then type a name if you like.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
-    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Change lets you fix the quantity, color or name first.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.']],
+    mine: ['My requests', ['Everything you asked for is here, with where it is now.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap Fix name to give it its real name.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
+    add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
+    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Change lets you fix the quantity, color or name first.', '“Fix name” shows on requests that came in as just a number. Tap Preview, copy the link from MakerWorld, then paste it there.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Tap Queue to choose a printer and how many fit in one print. Larger orders split into batches for you.', 'Failed copies come back here so you can queue them again.']],
     queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'More options has printer changes, Preview and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
@@ -1428,7 +1471,7 @@
   const TOUR = {
     Client: [
       ['Ask for a 3D print in seconds', () => [para('Find something you like on MakerWorld and send it here.'), ul('No need to text links or explain which one you meant.', 'You can see where your print is at any time.', 'Only you and the person printing see your requests.')]],
-      ['1. Share a model', () => [para('On MakerWorld, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
+      ['1. Share a model', () => [para('Add has a button that opens MakerWorld. When you find a model, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
       ['2. Say what you want', () => [para('Choose how many and what color, and add a note if you need to. Then tap Send request.')]],
       ['3. Follow along', () => [para('My requests shows each step, from review to printed. Calendar shows when your prints are planned.')]],
     ],

@@ -47,14 +47,18 @@ Rules for the People tab:
 
 Copying the link and tapping **Paste link** in the app also works.
 
-## Updating to version 5
+## Updating to version 7
 
 1. In your `print-list` repository, choose **Add file > Upload files**.
-2. Upload `app.js`, `style.css`, `sw.js` and `README.md`, then commit.
+2. Upload `app.js`, `sw.js` and `README.md`, then commit.
 
 Leave `config.js` alone, since it holds your address.
 
-This version also needs the new Google script. Do the script first:
+New in version 7: the Add screen has a **Find a print on MakerWorld** button.
+
+New in version 6: **Fix name** turns a pasted MakerWorld link into the title. The Google script is the same as in version 5.
+
+If you are coming from version 4 or earlier, you also need the version 5 script. Do the script first, and upload `style.css` too:
 
 1. In the Google Sheet, choose **Extensions > Apps Script** and open `Code.gs`.
 2. Select everything, paste in the new `Code.gs`, and save.
