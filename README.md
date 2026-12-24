@@ -47,14 +47,27 @@ Rules for the People tab:
 
 Copying the link and tapping **Paste link** in the app also works.
 
-## Updating to version 4
+## Updating to version 5
 
 1. In your `print-list` repository, choose **Add file > Upload files**.
 2. Upload `app.js`, `style.css`, `sw.js` and `README.md`, then commit.
 
-Leave `config.js` alone, since it holds your address. The Google script does not change in this version.
+Leave `config.js` alone, since it holds your address.
 
-New in version 4: help on every screen, a quick walkthrough, a setup wizard, a calendar, filters, spreadsheet downloads, an update notice, tinted rows and better large-text layouts.
+This version also needs the new Google script. Do the script first:
+
+1. In the Google Sheet, choose **Extensions > Apps Script** and open `Code.gs`.
+2. Select everything, paste in the new `Code.gs`, and save.
+3. Choose **Deploy > Manage deployments**, tap the pencil, set Version to **New version**, then **Deploy**. The address stays the same.
+4. Then upload the website files as above. Until both are done, the app says it is out of date.
+
+The Sheet updates itself the first time someone opens the app. It copies the Prints tab first, as **Prints backup 3**.
+
+New in version 5:
+
+- A scheduled print holds its printer for its estimated time (at least 30 minutes) plus a gap you choose in **Settings > Scheduling**. Overlaps are refused by the script itself.
+- Names come from the link, the shared title or an earlier request for the same model. If there is none, you can type one.
+- The calendar works for clients.
 
 ## Everyday changes
 

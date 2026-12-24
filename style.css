@@ -206,7 +206,7 @@ fieldset.sub-box > .btn { margin-top: .75rem; }
 .cal .extra { font-size: .75rem; font-weight: 700; }
 .chip { display: flex; align-items: center; gap: 2px; font-size: .75rem; font-weight: 700; line-height: 1.35; border-radius: .25rem; padding: 1px 2px; color: var(--tone); background: var(--tint); }
 .cal .chip > span { overflow: hidden; white-space: nowrap; min-width: 0; }
-.Late { --tone: var(--f); --tint: var(--f-bg); }
+.Late, .Clash { --tone: var(--f); --tint: var(--f-bg); }
 .legend { list-style: none; margin: .75rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .legend .chip { font-size: .9375rem; padding: .125rem .5rem; gap: .35rem; }
 #day:focus, dialog h2:focus { outline: none; }

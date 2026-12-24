@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const VERSION = 4; // keep in step with CACHE in sw.js
+  const VERSION = 5; // keep in step with CACHE in sw.js
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -42,7 +42,7 @@
   function hear(text) { heard.textContent = ''; setTimeout(() => { heard.textContent = text; }, 60); }
 
   const SVG = { Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
-    Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5' };
+    Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5', Clash: 'M4 8h11M9 16h11M12 4v16' };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
@@ -68,6 +68,14 @@
     }
     return null;
   }
+  // Some MakerWorld links hold only a number. Text shared along with the link may still have the title in it.
+  function titleIn(text) {
+    const t = String(text || '').replace(/https?:\/\/\S+|(?:www\.)?makerworld\.com\S*/gi, ' ').replace(/\s+/g, ' ').trim();
+    const quoted = t.match(/[“"「]([^”"」]{3,80})[”"」]/);
+    const name = (quoted ? quoted[1] : t.replace(/\s*[-|–]\s*(free 3d print model\b.*|maker\s?world.*)$/i, '').replace(/^(hey,? )?(check out|look at|see|i found|sharing)\b( this| the)?( (awesome|cool|great|amazing))?( 3d)?( print(able)?)?( model)?( (on|from|in) maker\s?world)?\s*[:!,-]*\s*/i, '').replace(/\s+(on|from|in) maker\s?world\b.*$/i, '')).replace(/^[\s:,.!-]+|[\s:,-]+$/g, '');
+    return name.length >= 3 && name.length <= 80 && /\p{L}/u.test(name) && !/^(maker\s?world|bambu( lab| handy)?|model|share|link|3d models?)$/i.test(name) ? name : '';
+  }
+  const plainName = (n) => /^Model \d+$/.test(n || '');
   const linkFor = (f) => 'https://makerworld.com/en/models/' + f.number + (f.slug ? '-' + f.slug : '');
   const safeLink = (u) => (/^https:\/\/makerworld\.com\//.test(u) ? u : 'https://makerworld.com/');
   const preview = (url, name) => h('a', { class: 'btn', href: safeLink(url), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Preview ' + name + ' on MakerWorld (opens separately)' }, 'Preview');
@@ -84,7 +92,7 @@
   let shareMissed = false;
   if (sharedText) {
     const f = readLink(sharedText);
-    if (f) { saveDraft({ id: newId(), link: linkFor(f), name: f.name }); tab = 'add'; } else { shareMissed = true; tab = 'add'; }
+    if (f) { const name = f.name || titleIn(shared.get('title')) || titleIn(shared.get('text')); saveDraft({ id: newId(), link: linkFor(f), name, guess: name }); tab = 'add'; } else { shareMissed = true; tab = 'add'; }
   }
 
   /* ---------- Talking to the Google Sheet ---------- */
@@ -110,8 +118,8 @@
     return out;
   }
   function take(out) {
-    if (out.version > 3) throw Object.assign(new Error('This page is out of date. Close the app and open it again.'), { code: 'old' });
-    if (out.version !== 3) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
+    if (out.version > 4) throw Object.assign(new Error('This page is out of date. Close the app and open it again.'), { code: 'old' });
+    if (out.version !== 4) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
     data = { me: out.me, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
@@ -392,6 +400,112 @@
       printLines(i, lines), h('div', { class: 'row' }, actions));
   }
 
+  /* ---------- Print times ---------- */
+  // The Google script refuses overlaps. This works out the same thing here, to show it before you save.
+  // Two prints can't share a printer. Each one holds its printer for its estimated time (at least 30 minutes), plus a gap to clear the plate.
+  const LEAST = 30, MIN = 60000;
+  const gap = () => { const n = (data.settings || {}).gapMin; return typeof n === 'number' ? n : 15; };
+  const estOf = (p) => p.est || null; // minutes
+  const lasts = (m) => { const a = Math.floor(m / 60), b = m % 60; return [a ? a + ' hr' : '', b ? b + ' min' : ''].filter(Boolean).join(' ') || '0 min'; };
+  const stamp = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+  const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const until = (from, to) => (stamp(from).slice(0, 10) === stamp(to).slice(0, 10) ? timeOf(to) : clock(stamp(to)));
+  // When a print holds its printer, or null if it doesn't yet
+  function hold(p) {
+    const long = Math.max(LEAST, estOf(p) || 0) * MIN;
+    if (p.status === 'Scheduled' && p.when) { const start = new Date(p.when).getTime(); return Number.isNaN(start) ? null : { start, end: start + long }; }
+    if (p.status !== 'Printing') return null;
+    const start = new Date(p.started || p.updated).getTime() || Date.now();
+    // Still going past its estimate: the printer stays busy until it is marked printed.
+    return { start, end: Math.max(start + long, Date.now()), over: start + long < Date.now() };
+  }
+  const holds = (printerId, skip) => allPrints().filter((x) => x.p.printerId === printerId && !skip.includes(x.p.id)).map((x) => ({ ...x, at: hold(x.p) }))
+    // A scheduled print whose whole time has gone by no longer holds the printer.
+    .filter((x) => x.at && x.at.end + gap() * MIN > Date.now()).sort((a, b) => a.at.start - b.at.start);
+  const meets = (a, b) => a.start < b.end + gap() * MIN && b.start < a.end + gap() * MIN;
+  const clash = (printerId, start, mins, skip) => { const me = { start, end: start + Math.max(LEAST, mins || 0) * MIN }; return holds(printerId, skip).find((x) => meets(me, x.at)); };
+  function nextOpen(printerId, from, mins, skip) {
+    const five = 5 * MIN;
+    let t = Math.ceil(Math.max(from, Date.now()) / five) * five;
+    for (let n = 0; n < 1000; n++) { const x = clash(printerId, t, mins, skip); if (!x) break; t = Math.ceil((x.at.end + gap() * MIN) / five) * five; }
+    return t;
+  }
+  const overlap = (p) => { const at = data.me.role === 'Admin' && p.printerId && p.status === 'Scheduled' && hold(p); return at && at.end > Date.now() ? holds(p.printerId, [p.id]).find((x) => meets(at, x.at)) : null; };
+  const inWay = (x) => x.i.name + ' for ' + x.i.person + (x.p.status === 'Printing' ? (x.at.over ? ' is still printing, past its estimate' : ' is printing until about ' + until(Date.now(), x.at.end)) : ' is scheduled ' + clock(stamp(x.at.start)) + ' to ' + until(x.at.start, x.at.end));
+
+  function timeFields(mins, legend, hint) {
+    const hrs = field({ id: 'eh', label: 'Hours', kind: 'number', value: mins == null ? '' : Math.floor(mins / 60), most: 500 }), min = field({ id: 'em', label: 'Minutes', kind: 'number', value: mins == null ? '' : mins % 60, most: 59 });
+    const err = h('p', { class: 'err', role: 'alert' });
+    // null when blank, NaN when it isn't a usable time
+    const get = () => { const a = hrs.get(), b = min.get(); return a === null && b === null ? null : Math.round((a || 0) * 60 + (b || 0)); };
+    const check = (need) => {
+      err.textContent = '';
+      if (![hrs, min].every((f) => f.check())) return false;
+      const v = get();
+      if (v === null ? need : !(v > 0)) { err.textContent = 'Enter how long this print should take.'; hrs.input.focus(); return false; }
+      return true;
+    };
+    return { get, check, el: h('fieldset', {}, h('legend', {}, legend), h('p', { class: 'hint' }, hint), h('div', { class: 'three' }, hrs.el, min.el), err) };
+  }
+  // The last finished print of the same model and copies is a good first guess
+  function guessTime(i, n) {
+    let last = null;
+    for (const x of data.items) if (x.number === i.number) for (const q of x.prints) if (q.copies === n && q.cost && q.cost.final && (!last || q.updated > last.updated)) last = q;
+    return last ? Math.round(last.cost.hours * 60) : null;
+  }
+  // Estimated time, start time and a running answer to "is the printer free?"
+  function slot(i, p, on) {
+    const was = estOf(p), time = timeFields(was ?? guessTime(i, p.copies), 'Estimated print time', 'MakerWorld and the slicer both show this.');
+    const when = whenField(p, on), says = h('p', { role: 'status', hidden: true }), err = h('p', { class: 'err', role: 'alert' });
+    const start = () => (when.input.value ? new Date(when.input.value).getTime() : null);
+    const next = btn('Use next open time', () => {
+      if (!time.check(true)) return;
+      when.input.value = stamp(nextOpen(p.printerId, start() || Date.now(), time.get(), [p.id])); look(); hear(clock(when.input.value));
+    });
+    const same = () => p.status === 'Scheduled' && when.input.value.slice(0, 16) === String(p.when || '').slice(0, 16);
+    function look() {
+      const m = time.get(), t = start(), x = t && m > 0 && p.printerId ? clash(p.printerId, t, m, [p.id]) : null;
+      err.textContent = '';
+      says.hidden = !(t && m > 0);
+      if (says.hidden) return;
+      says.className = x ? 'warn' : 'found';
+      says.textContent = x ? inWay(x) + '. Next open time: ' + clock(stamp(nextOpen(p.printerId, t, m, [p.id]))) + '.'
+        : 'Done about ' + until(t, t + m * MIN) + '. ' + p.printer + ' is free again at ' + until(t, t + (Math.max(LEAST, m) + gap()) * MIN) + '.';
+    }
+    const list = p.printerId ? holds(p.printerId, [p.id]) : [];
+    const el = h('div', { class: 'stack', oninput: look, onchange: look }, time.el, when.el, says, err, p.printerId ? h('div', {}, next) : null,
+      p.printerId ? h('div', { class: 'sub-box' }, h('h3', {}, 'Already on ' + p.printer), list.length ? h('ul', { class: 'tips' }, list.map((x) => h('li', {}, inWay(x) + '.'))) : h('p', {}, 'Nothing yet.')) : null);
+    look();
+    return { el, time, when, check() {
+      if (!time.check(true)) return false;
+      const t = start(), m = time.get();
+      if (!t) { err.textContent = ''; return true; }
+      const wrong = t < Date.now() - 5 * MIN && !same() ? 'That time has already passed.' : p.printerId && clash(p.printerId, t, m, [p.id]) ? p.printer + ' isn’t free then. Pick another time, or tap Use next open time.' : '';
+      look(); err.textContent = wrong;
+      if (wrong) when.input.focus();
+      return !wrong;
+    } };
+  }
+  async function saveSlot(d, go, i, p, s, done) {
+    if (s.check()) await actIn(d, go, 'print', { print: p.id, status: 'Scheduled', when: s.when.input.value.slice(0, 16), est: s.time.get() }, done);
+  }
+  function estimateDialog(i, p) {
+    const time = timeFields(estOf(p) ?? guessTime(i, p.copies), 'Estimated print time', 'MakerWorld and the slicer both show this.'), go = h('button', { type: 'submit', class: 'btn main' }, 'Save estimate');
+    const d = dialog('Estimate for ' + i.name, h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); if (time.check(true)) actIn(d, go, 'estimate', { print: p.id, est: time.get() }, 'Estimate saved.'); } },
+      time.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
+  }
+  function gapForm() {
+    formDialog('Scheduling', [{ id: 'gapMin', label: 'Minutes between prints', kind: 'number', value: gap(), need: true, most: 240, hint: 'Time to clear the plate and start the next one. Enter 0 for none.' }], 'Save', (values) => ['settings', { values }, 'Scheduling saved.']);
+  }
+  // What each printer is doing on one day
+  function printerDay(d) {
+    const a = new Date(d + 'T00:00').getTime(), b = a + 24 * 60 * MIN;
+    return h('div', { class: 'sub-box' }, h('h3', {}, 'Printer times'), h('ul', { class: 'tips' }, data.printers.filter((p) => p.active).map((p) => {
+      const list = holds(p.id, []).filter((x) => x.at.start < b && x.at.end > a);
+      return h('li', {}, h('strong', {}, p.title + ': '), list.length ? list.map((x) => 'busy ' + (x.at.start < a ? 'from earlier' : timeOf(x.at.start)) + ' to ' + (x.at.end > b ? 'the next day' : timeOf(x.at.end))).join(', ') : d < data.today ? 'nothing scheduled' : 'free all day');
+    })));
+  }
+
   /* ---------- Queue ---------- */
   // The batch that needs attention: printing first, then scheduled, then queued
   const current = (list) => ['Printing', 'Scheduled', 'Queued'].map((s) => list.find((p) => p.status === s)).find(Boolean) || list[list.length - 1];
@@ -409,23 +523,26 @@
 
   function printCard(i, p) {
     const key = (k) => ({ 'data-key': k + '-' + p.group });
-    const group = groupOf(i, p), many = group.length > 1, at = group.indexOf(p) + 1;
+    const group = groupOf(i, p), many = group.length > 1, nth = group.indexOf(p) + 1;
     const open = group.filter((x) => x.status !== 'Printed'), total = group.reduce((n, x) => n + x.copies, 0), ids = (list) => list.map((x) => x.id);
     const b = (text, k, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + i.name, ...key(k) });
     const facts = [];
     const fact = (k, ...v) => facts.push(h('dt', {}, k), h('dd', {}, ...v));
     fact('Printer', p.printer || 'Choose a printer');
-    if (p.status === 'Scheduled') fact('When', p.when ? clock(p.when) : 'No time set');
+    if (p.status === 'Scheduled') fact('When', p.when ? clock(p.when) + (estOf(p) ? ' to ' + until(hold(p).start, hold(p).start + estOf(p) * MIN) : '') : 'No time set');
+    const est = estOf(p), hit = overlap(p), at = hold(p);
+    if (p.status === 'Printing' && est) fact('Done', at.over ? 'Past its estimate' : 'About ' + until(Date.now(), at.end));
+    if (p.status !== 'Printed') fact('Print time', est ? 'About ' + lasts(est) : p.status === 'Scheduled' ? 'Not set, so only 30 minutes is held' : 'Not set');
     fact('For', i.person);
-    if (many) fact('Batch', at + ' of ' + group.length + ', ' + copies(p.copies));
+    if (many) fact('Batch', nth + ' of ' + group.length + ', ' + copies(p.copies));
     fact('Copies', total + (i.quantity > total ? ' of ' + i.quantity : '') + (many ? ' in all' : ''));
     fact('Color', paint(h('span', { class: 'dot', 'aria-hidden': 'true' }), i.color), i.color);
     if (i.note) fact('Note', i.note);
     fact('Print number', h('span', { class: 'num' }, i.number));
 
-    const printing = p.status === 'Printing', which = many ? ' batch ' + at : '';
+    const printing = p.status === 'Printing', which = many ? ' batch ' + nth : '';
     const number = b('Copy number', 'copy', () => copy(i), printing || !p.printerId ? '' : 'main');
-    const start = b(many ? 'Start batch ' + at : 'Start printing', 'start', (e) => startPrint(e.currentTarget, i, p));
+    const start = b(many ? 'Start batch ' + nth : 'Start printing', 'start', (e) => startPrint(e.currentTarget, i, p));
     const one = b(many ? 'Mark batch printed' : 'Mark printed', 'done', (e) => markPrinted(e.currentTarget, i, [p]), printing ? 'main' : '');
     const printer = (cls) => b(p.printer ? 'Change printer' : 'Choose printer', 'move', () => printerDialog(i, p, ids(open)), cls);
     const main = [], more = [preview(i.link, i.name)];
@@ -438,11 +555,12 @@
       if (p.printerId) more.push(printer(''));
       more.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')));
     }
+    if (p.status === 'Queued' || p.status === 'Printing') more.push(b(est ? 'Change estimate' : 'Add estimate', 'est', () => estimateDialog(i, p)));
     if (!many) more.push(b('Change status', 'st', () => statusDialog(i, p)));
     const lines = many ? h('ol', { class: 'prints', role: 'list', 'aria-label': 'Batches' }, group.map((x, n) => h('li', {}, badge(x.status), h('span', { class: 'grow' }, 'Batch ' + (n + 1) + ', ' + copies(x.copies)),
       btn('Change', () => statusDialog(i, x), '', { 'aria-label': 'Change status of batch ' + (n + 1) + ', ' + i.name, 'data-key': 'st-' + x.id })))) : null;
     return h('li', { class: 'card st ' + p.status }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), i.color),
-      h('div', { class: 'card-head' }, h('h3', {}, i.name), badge(p.status)), h('dl', { class: 'facts' }, facts), lines, main.length ? h('div', { class: 'row' }, main) : null,
+      h('div', { class: 'card-head' }, h('h3', {}, i.name), badge(p.status)), h('dl', { class: 'facts' }, facts), hit ? h('p', { class: 'warn' }, h('strong', {}, 'Time conflict. '), inWay(hit) + '. Change one of the times.') : null, lines, main.length ? h('div', { class: 'row' }, main) : null,
       h('details', { class: 'more', open: opened.has(p.group), ontoggle: (e) => { e.target.open ? opened.add(p.group) : opened.delete(p.group); } },
         h('summary', { class: 'btn', 'aria-label': 'More options, ' + i.name, ...key('more') }, 'More options'), h('div', { class: 'row' }, more)));
   }
@@ -458,13 +576,26 @@
     if (list.length) costDialog(i, list);
   }
 
+  async function begin(d, button, i, p) {
+    const done = i.name + ' is printing.', body = { print: p.id, status: 'Printing' };
+    const out = d ? await actIn(d, button, 'print', body, done) : await act(button, 'print', body, done);
+    return out;
+  }
+  const printingOn = (p) => allPrints().find((x) => x.p.id !== p.id && x.p.printerId === p.printerId && x.p.status === 'Printing');
   function startPrint(button, i, p) {
-    const go = { print: p.id, status: 'Printing' }, said = i.name + ' is printing.';
-    const other = allPrints().find((x) => x.p.id !== p.id && x.p.printerId === p.printerId && x.p.status === 'Printing');
-    if (!other) { act(button, 'print', go, said); return; }
-    const yes = btn('Start anyway', () => actIn(d, yes, 'print', go, said), 'main');
-    const d = dialog(p.printer + ' is busy', h('p', {}, 'It is still printing ' + other.i.name + ' for ' + other.i.person + '.'),
-      h('div', { class: 'row' }, yes, btn('Not yet', () => d.close())));
+    const other = printingOn(p);
+    if (other) {
+      const yes = btn('It’s finished, start this one', async () => {
+        if (await act(yes, 'print', { print: other.p.id, status: 'Printed' })) await begin(d, yes, i, p); else if (d.isConnected) d.append(h('p', { class: 'problem', role: 'alert' }, lastProblem));
+      }, 'main');
+      const d = dialog(p.printer + ' is busy', h('p', {}, 'It is still printing ' + other.i.name + ' for ' + other.i.person + '. One printer can’t run two prints, so that one is marked printed first. You can enter its cost later, on Costs.'),
+        h('div', { class: 'row' }, yes, btn('Not yet', () => d.close())));
+      return;
+    }
+    const next = clash(p.printerId, Date.now(), estOf(p), [p.id]);
+    if (!next) { begin(null, button, i, p); return; }
+    const yes = btn('Start anyway', () => begin(d, yes, i, p), 'main');
+    const d = dialog('This runs into another print', h('p', {}, inWay(next) + '. If you start now, that one shows a time conflict until you move it.'), h('div', { class: 'row' }, yes, btn('Not yet', () => d.close())));
   }
 
   async function copy(i) {
@@ -518,7 +649,10 @@
     const qty = quantityField(d.quantity || 1, 1);
     const color = colorField(data.colors.some((c) => c.name === d.color) ? d.color : null);
     const note = textField('note', 'Note (optional)', d.note, data.limits.maxNote, 'Anything we should know');
-    let guess = d.name || '';
+    let guess = d.guess || '', seenNumber = (readLink(d.link) || {}).number || '';
+    const nameless = h('p', { class: 'hint gap', role: 'status' });
+    const tell = () => { const f = readLink(link.value); nameless.textContent = f && !name.input.value.trim() ? 'This link has no name in it. Tap Preview to see the model and type its name below, or leave it blank and it will be called Model ' + f.number + '.' : ''; };
+    name.input.addEventListener('input', tell);
     function look(complain) {
       const f = readLink(link.value);
       const bad = !f && (complain || false);
@@ -526,12 +660,17 @@
       bad ? link.setAttribute('aria-invalid', 'true') : link.removeAttribute('aria-invalid');
       found.hidden = !f;
       if (f) {
-        if (f.name && (!name.input.value || name.input.value === guess)) { name.input.value = f.name; guess = f.name; }
-        found.replaceChildren(h('p', {}, 'Print number ', h('strong', { class: 'num' }, f.number)), preview(linkFor(f), name.input.value || 'this model'));
+        const twin = data.items.find((x) => x.number === f.number && !plainName(x.name));
+        const best = f.name || titleIn(link.value) || (twin ? twin.name : '');
+        // Replace only a name the app filled in, never one that was typed. A new model never keeps the last one's name.
+        if ((best && !name.input.value) || (name.input.value === guess && (best || f.number !== seenNumber))) { name.input.value = best; guess = best; }
+        seenNumber = f.number;
+        found.replaceChildren(h('p', {}, 'Print number ', h('strong', { class: 'num' }, f.number)), preview(linkFor(f), name.input.value || 'this model'), nameless);
+        tell();
       }
       return f;
     }
-    const keep = () => saveDraft({ id: d.id, link: link.value, name: name.input.value, quantity: Number(qty.input.value) || 1, color: color.get(), note: note.input.value, person: who ? who.get() : '' });
+    const keep = () => saveDraft({ id: d.id, link: link.value, name: name.input.value, guess, quantity: Number(qty.input.value) || 1, color: color.get(), note: note.input.value, person: who ? who.get() : '' });
     link.addEventListener('input', () => look(false));
     link.addEventListener('change', () => { if (link.value.trim()) look(true); });
     const paste = navigator.clipboard && navigator.clipboard.readText ? btn('Paste link', async () => {
@@ -636,6 +775,7 @@
     const which = printerField(i, ''), qty = quantityField(rest, 1, rest, 'How many copies?');
     const each = quantityField(rest, 1, rest, 'How many fit in one print?', 'each');
     const plan = h('p', { class: 'found', role: 'status' });
+    const time = timeFields(rest === 1 ? guessTime(i, 1) : null, rest > 1 ? 'Estimated time for each print (optional)' : 'Estimated print time (optional)', 'You need this before you schedule it. MakerWorld and the slicer both show it.');
     const sum = () => {
       const n = Number(qty.input.value), e = Math.min(n, Number(each.input.value)), b = n >= 1 && e >= 1 ? Math.ceil(n / e) : 0;
       plan.textContent = !b ? '' : b === 1 ? 'One print of ' + copies(n) + '.' : b + ' batches of ' + e + (n % e ? ', with ' + (n % e) + ' in the last one.' : '.');
@@ -648,42 +788,51 @@
       if (!printer) return;
       if (!n) { qty.input.focus(); return; }
       if (!per) { each.input.focus(); return; }
-      actIn(d, go, 'queue', { id: i.id, newId: id, printer, copies: n, each: Math.min(n, per) }, i.name + ' is in the queue.');
-    } }, which.el, ...(rest > 1 ? [qty.el, each.el, plan] : []), h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
+      if (!time.check(false)) return;
+      actIn(d, go, 'queue', { id: i.id, newId: id, printer, copies: n, each: Math.min(n, per), est: time.get() }, i.name + ' is in the queue.');
+    } }, which.el, ...(rest > 1 ? [qty.el, each.el, plan] : []), time.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
   }
   function printerDialog(i, p, ids) {
     if (!anyPrinter()) { noPrinters(); return; }
     const which = printerField(i, p.printerId);
-    const go = h('button', { type: 'submit', class: 'btn main' }, 'Save printer');
+    const go = h('button', { type: 'submit', class: 'btn main' }, 'Save printer'), stop = h('p', { class: 'err', role: 'alert' });
     const d = dialog('Printer for ' + i.name, h('form', { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       const printer = which.check();
-      if (printer) actIn(d, go, 'move', { prints: ids, printer }, 'Printer saved.');
-    } }, which.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
+      if (!printer) return;
+      stop.textContent = '';
+      const mine = allPrints().filter((x) => ids.includes(x.p.id));
+      for (const x of mine) {
+        const at = hold(x.p), hit = at && at.end > Date.now() && clash(printer, at.start, (at.end - at.start) / MIN, ids);
+        if (hit) { stop.textContent = data.printers.find((q) => q.id === printer).title + ' isn’t free at that time: ' + inWay(hit) + '. Change this print’s time first, or pick another printer.'; return; }
+      }
+      actIn(d, go, 'move', { prints: ids, printer }, 'Printer saved.');
+    } }, which.el, stop, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
   }
   function whenField(p, on) {
     const input = h('input', { id: 'when', type: 'datetime-local', value: p.when || (on ? on + 'T09:00' : ''), 'aria-describedby': 'when-hint' });
-    return { input, el: h('div', { class: 'field' }, h('label', { for: 'when' }, 'Date and time (optional)'), h('p', { class: 'hint', id: 'when-hint' }, 'Just a note for you. Nothing starts by itself.'), input) };
+    return { input, el: h('div', { class: 'field' }, h('label', { for: 'when' }, 'Start time (optional)'), h('p', { class: 'hint', id: 'when-hint' }, 'Holds the printer, but nothing starts by itself. Without a time, nothing is held.'), input) };
   }
   function scheduleDialog(i, p, on) {
-    const when = whenField(p, on), go = h('button', { type: 'submit', class: 'btn main' }, 'Schedule');
-    const d = dialog('Schedule ' + i.name, h('form', { novalidate: true, onsubmit: (e) => {
-      e.preventDefault();
-      actIn(d, go, 'print', { print: p.id, status: 'Scheduled', when: when.input.value.slice(0, 16) }, i.name + ' is scheduled.');
-    } }, when.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
+    const s = slot(i, p, on), go = h('button', { type: 'submit', class: 'btn main' }, 'Schedule');
+    const d = dialog('Schedule ' + i.name, h('form', { novalidate: true, onsubmit: (e) => { e.preventDefault(); saveSlot(d, go, i, p, s, i.name + ' is scheduled.'); } },
+      s.el, h('div', { class: 'row' }, go, btn('Close', () => d.close()))));
   }
   function statusDialog(i, p) {
-    const when = whenField(p), go = h('button', { type: 'submit', class: 'btn main' }, 'Save status');
+    const s = slot(i, p), stop = h('p', { class: 'err', role: 'alert' }), go = h('button', { type: 'submit', class: 'btn main' }, 'Save status');
     const get = () => form.querySelector('[name=status]:checked').value;
-    const look = () => { when.el.hidden = get() !== 'Scheduled'; };
+    const look = () => { s.el.hidden = get() !== 'Scheduled'; stop.textContent = ''; };
     const form = h('form', { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
-      const to = get();
-      actIn(d, go, 'print', { print: p.id, status: to, when: when.input.value.slice(0, 16) }, 'Status saved.').then((out) => { if (out && to === 'Printed' && p.status !== 'Printed') askCost(i.id, [p.id]); });
-    } }, h('fieldset', {}, h('legend', {}, 'Status'), h('div', { class: 'choices' }, ['Queued', 'Scheduled', 'Printing', 'Printed'].map((s) => {
-      const c = h('input', { type: 'radio', name: 'status', value: s, onchange: look }); c.checked = s === p.status;
-      return h('label', { class: 'choice' }, c, h('span', { class: 'face tone ' + s }, icon(s), s));
-    }))), when.el, h('div', { class: 'row' }, go, btn('Close', () => d.close())));
+      const to = get(), other = to === 'Printing' && p.status !== 'Printing' && p.printerId && printingOn(p);
+      if (to === 'Scheduled') { saveSlot(d, go, i, p, s, 'Status saved.'); return; }
+      if (other) { stop.textContent = p.printer + ' is still printing ' + other.i.name + ' for ' + other.i.person + '. Mark that one printed first.'; return; }
+      if (to === 'Printing') { begin(d, go, i, p); return; }
+      actIn(d, go, 'print', { print: p.id, status: to, when: s.when.input.value.slice(0, 16) }, 'Status saved.').then((out) => { if (out && to === 'Printed' && p.status !== 'Printed') askCost(i.id, [p.id]); });
+    } }, h('fieldset', {}, h('legend', {}, 'Status'), h('div', { class: 'choices' }, ['Queued', 'Scheduled', 'Printing', 'Printed'].map((v) => {
+      const c = h('input', { type: 'radio', name: 'status', value: v, onchange: look }); c.checked = v === p.status;
+      return h('label', { class: 'choice' }, c, h('span', { class: 'face tone ' + v }, icon(v), v));
+    }))), s.el, stop, h('div', { class: 'row' }, go, btn('Close', () => d.close())));
     look();
     const d = dialog('Status of ' + i.name, form);
   }
@@ -775,7 +924,7 @@
   }
 
   function costDialog(i, list) {
-    const p = list[0], same = list.filter((x) => x.copies === p.copies), set = data.settings, was = p.cost;
+    const p = list[0], same = list.filter((x) => x.copies === p.copies), set = data.settings, was = p.cost, est = was ? null : estOf(p);
     // Start from what was saved, or from the last finished print of the same model
     let last = null;
     if (!was) for (const x of data.items) if (x.number === i.number) for (const q of x.prints) if (q.cost && q.cost.final && (!last || q.updated > last.updated)) last = q;
@@ -783,7 +932,7 @@
     const start = (k, d) => (was ? was[k] : d);
     const who = field({ id: 'who', label: 'Printer used', kind: 'select', value: p.printerId, need: true, options: [['', 'Choose one'], ...data.printers.map((x) => [x.id, x.title])] });
     const mine = data.printers.find((x) => x.id === p.printerId) || {};
-    const time = past.hours == null ? null : Math.round(past.hours * 60);
+    const time = est || (past.hours == null ? null : Math.round(past.hours * 60));
     const hrs = field({ id: 'hrs', label: 'Hours', kind: 'number', value: time == null ? '' : Math.floor(time / 60), most: 2000 });
     const mins = field({ id: 'mins', label: 'Minutes', kind: 'number', value: time == null ? '' : time % 60, most: 59 });
     const timeErr = h('p', { class: 'err', role: 'alert' });
@@ -844,7 +993,8 @@
     }
     const d = dialog('Cost of ' + i.name, h('p', {}, (groupOf(i, p).length > 1 ? 'One batch of ' : '') + copies(p.copies) + ' for ' + i.person + '.'),
       again ? h('p', { class: 'found' }, 'Filled in from the last time you printed this. Check that it still fits.') : null,
-      last && !again ? h('p', { class: 'found' }, 'Last time you printed ' + last.copies + ' at once, so the time and grams start blank.') : null,
+      last && !again ? h('p', { class: 'found' }, 'Last time you printed ' + last.copies + ' at once, so the grams start blank.') : null,
+      est ? h('p', { class: 'found' }, 'The print time is your estimate. Change it if it took longer or shorter.') : null,
       h('form', { novalidate: true, oninput: live, onchange: live, onsubmit: (e) => { e.preventDefault(); save(go, true); } },
         who.el, h('fieldset', {}, h('legend', {}, 'Print time'), h('div', { class: 'three' }, hrs.el, mins.el), timeErr), spools, h('div', {}, add),
         h('fieldset', {}, h('legend', {}, 'Your time'), h('p', { class: 'hint' }, 'Enter 0 if there was none.'), h('div', { class: 'three' }, work.map((f) => f.el))),
@@ -1037,6 +1187,7 @@
       head('Clients', btn('Add a client', () => clientForm(), 'main', { 'data-key': 'cadd' })), list(here.map(person), 'No clients yet.'), old('Turned off', gone.map(person)),
       head('Rates', btn('Edit rates', ratesForm, '', { 'data-key': 'rates' })), h('div', { class: 'card flat' }, facts([['Spool', cash(s.spoolPrice) + ' for ' + s.spoolGrams + ' g'], ['Electricity', cash(s.kwhRate) + ' per kWh'], ['Labor', cash(s.laborRate) + ' per hour'],
         ['Failure buffer', pct(s.bufferPct)], ['Packaging and fees', cash(s.packaging)], ['Markup', pct(s.markupPct)]])),
+      head('Scheduling', btn('Edit', gapForm, '', { 'data-key': 'gap', 'aria-label': 'Edit, Scheduling' })), h('div', { class: 'card flat' }, facts([['Between prints', lasts(gap())], ['Shortest hold', lasts(LEAST)]])),
       head('Memberships', btn('Add a membership', () => memberForm(), '', { 'data-key': 'madd' })), list(data.memberships.map(member), 'Add the paid commercial memberships you have.'),
       head('Company', btn('Edit company', companyForm, '', { 'data-key': 'company' })), h('div', { class: 'card flat' }, facts([['Name', s.companyName], ['Address', s.companyAddress], ['Contact', s.companyContact],
         ['Payments', [[s.payCash, 'Cash'], [s.payPaypal, 'PayPal'], [s.payVenmo, 'Venmo']].filter((x) => x[0]).map((x) => x[1]).join(', ')]])),
@@ -1183,8 +1334,13 @@
   // Scheduled prints go on their day, printing ones on today, printed ones on the day they finished.
   const dateOf = (p) => (p.status === 'Scheduled' ? String(p.when || '').slice(0, 10) : p.status === 'Printing' ? data.today : p.status === 'Printed' ? p.printedOn || localDay(p.updated) : '');
   const late = (p) => p.status === 'Scheduled' && !!p.when && dateOf(p) < data.today;
-  const kind = (p) => (late(p) ? 'Late' : p.status);
-  const KIND_TEXT = { Late: 'Past its date', Scheduled: 'Scheduled', Printing: 'Printing', Printed: 'Printed' };
+  const kind = (p) => (overlap(p) ? 'Clash' : late(p) ? 'Late' : p.status);
+  // Every day a print runs on, so an overnight print shows on both
+  function runsOn(p, d) {
+    const first = dateOf(p), at = p.status === 'Scheduled' || p.status === 'Printing' ? hold(p) : null;
+    return first === d || (!!at && !!first && d > first && d <= stamp(at.end - 1).slice(0, 10));
+  }
+  const KIND_TEXT = { Clash: 'Time conflict', Late: 'Past its date', Scheduled: 'Scheduled', Printing: 'Printing', Printed: 'Printed' };
   function calendarScreen() {
     const admin = data.me.role === 'Admin';
     if (!month) month = data.today.slice(0, 7);
@@ -1193,7 +1349,7 @@
     const all = allPrints();
     const draw = (hits) => {
       const dated = hits.filter((x) => dateOf(x.p)), loose = hits.filter((x) => !dateOf(x.p));
-      const on = (d) => dated.filter((x) => dateOf(x.p) === d).sort((a, b) => String(a.p.when).localeCompare(String(b.p.when)));
+      const on = (d) => dated.filter((x) => runsOn(x.p, d)).sort((a, b) => String(a.p.when).localeCompare(String(b.p.when)));
       const items = (list) => {
         const seenIt = new Set(), out = [];
         for (const x of list) { const k = admin ? x.p.group + x.p.status : x.i.id; if (!seenIt.has(k)) { seenIt.add(k); out.push(admin ? printCard(x.i, x.p) : card(x.i, 'h3')); } }
@@ -1201,11 +1357,11 @@
       };
       const parts = [];
       if (asList) {
-        const days = [...new Set(dated.map((x) => dateOf(x.p)))].filter((d) => d.startsWith(month)).sort();
+        const days = Array.from({ length: 31 }, (_, n) => month + '-' + String(n + 1).padStart(2, '0')).filter((d) => dated.some((x) => runsOn(x.p, d)));
         parts.push(...(days.length ? days.map((d) => h('section', {}, h('h2', { class: 'group' }, long(d) + (d === data.today ? ' (today)' : '')), items(on(d)))) : [h('div', { class: 'empty' }, h('p', {}, 'Nothing in this month.'))]));
       } else {
-        parts.push(grid(on, admin), h('ul', { class: 'legend', role: 'list', 'aria-label': 'What the colors mean' }, Object.keys(KIND_TEXT).map((k) => h('li', {}, h('span', { class: 'chip ' + k }, icon(k), KIND_TEXT[k])))));
-        if (chosen) { const l = on(chosen); parts.push(h('section', {}, h('h2', { class: 'group', id: 'day', tabindex: '-1' }, long(chosen)), l.length ? items(l) : h('div', { class: 'empty' }, h('p', {}, 'Nothing on this day.')))); } else parts.push(h('p', { class: 'hint' }, 'Tap a day to see its prints.'));
+        parts.push(grid(on, admin), h('ul', { class: 'legend', role: 'list', 'aria-label': 'What the colors mean' }, Object.keys(KIND_TEXT).filter((k) => admin || k !== 'Clash').map((k) => h('li', {}, h('span', { class: 'chip ' + k }, icon(k), KIND_TEXT[k])))));
+        if (chosen) { const l = on(chosen); parts.push(h('section', {}, h('h2', { class: 'group', id: 'day', tabindex: '-1' }, long(chosen)), admin && data.printers.some((p) => p.active) ? printerDay(chosen) : null, l.length ? items(l) : h('div', { class: 'empty' }, h('p', {}, 'Nothing on this day.')))); } else parts.push(h('p', { class: 'hint' }, 'Tap a day to see its prints.'));
       }
       if (loose.length) {
         parts.push(h('section', {}, h('h2', { class: 'group' }, 'No date yet (' + loose.length + ')'), h('ul', { class: 'prints', role: 'list' }, loose.map((x) => h('li', {}, badge(x.p.status),
@@ -1241,15 +1397,15 @@
   const HELP = {
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
-    add: ['Add', ['In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
+    add: ['Add', ['In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Some links have no name in them. Tap Preview to see the model, then type a name if you like.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Change lets you fix the quantity, color or name first.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Tap Queue to choose a printer and how many fit in one print. Larger orders split into batches for you.', 'Failed copies come back here so you can queue them again.']],
-    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule is only a note for you. Nothing starts by itself.', 'More options has printer changes, Preview and moving a print back.']],
-    calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
+    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'More options has printer changes, Preview and moving a print back.']],
+    calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
     finished: ['Finished', ['Printed and declined requests are here.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
-    settings: ['Settings', ['Printers, clients, rates, memberships and company details are kept here.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.']],
+    settings: ['Settings', ['Printers, clients, rates, memberships and company details are kept here.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints.']],
     app: ['Using the app', ['Install it from Chrome: open the menu, then Add to Home screen.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'A bar at the top tells you when there’s a new version.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
@@ -1280,7 +1436,7 @@
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer and how many fit in one print. Copy the print number into Bambu Handy to start it.')]],
-      ['3. Track and plan', () => [para('Move prints from Queued to Scheduled, Printing and Printed. The calendar shows it all by day.')]],
+      ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. The calendar shows it all by day.')]],
       ['4. Costs and invoices', () => [para('Enter the time and grams when a print finishes, and the app works out the cost. Invoices stay practice only until you set up as a business.')]],
     ],
   };
