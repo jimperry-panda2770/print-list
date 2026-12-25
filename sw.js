@@ -1,7 +1,7 @@
 // Keeps a copy of the app's own files so it opens on a weak connection.
 // The list itself is never stored here.
 const PREFIX = 'printlist-';
-const CACHE = PREFIX + 'v9';
+const CACHE = PREFIX + 'v10';
 const FILES = ['./', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const KNOWN = new Set(FILES.map((f) => new URL(f, self.registration.scope).pathname));
 

@@ -47,7 +47,7 @@ Rules for the People tab:
 
 Copying the link and tapping **Paste link** in the app also works.
 
-## Updating to version 9
+## Updating to version 10
 
 This version needs the new Google script. Do the script first:
 
@@ -58,7 +58,18 @@ This version needs the new Google script. Do the script first:
 
 Leave `config.js` alone, since it holds your address. Until both parts are done, the app says it is out of date.
 
-The Sheet updates itself the first time someone opens the app. It copies the Prints tab first, as **Prints backup 4**.
+The Sheet adds a **Feedback** tab by itself the first time someone opens the app. It also adds a column for print time to the Requests tab. Nothing already there changes.
+
+New in version 10:
+
+- **Quick list**, at the top of Approved, shows every approved print by number. Tap a printer, then tap **Printed** when it's done.
+- **Search** finds any request by name, number or MakerWorld link, and shows where it is now. Clients can search their own on My requests.
+- Cards in Review and Approved show **Printed before** when the same model was already printed.
+- **Approve all** on the Review screen lists what’s waiting, so you can untick any you’re not ready for.
+- **Fix name** and **Change** have the print time for one copy. It fills in the estimate when you queue.
+- Clients have a **Feedback** button for ideas, problems and questions about the app.
+- New feedback shows at the top of **Review**. You can reply, or mark it Planned, Done or Not now.
+- All of it is kept in **Settings > Feedback**. **Settings > What you use** can turn it off.
 
 New in version 9:
 
