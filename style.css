@@ -330,6 +330,9 @@ dialog.sheet { width: min(100%, 34rem); max-width: 100%; margin: auto auto 0; bo
 .choose .ico { width: 1.4rem; height: 1.4rem; stroke-width: 2; }
 .shut { width: 100%; border-color: transparent; background: transparent; }
 
+.credits { text-align: center; padding: .5rem 0 .25rem; }
+.credits .by { font-size: 1.375rem; font-weight: 700; }
+
 /* Extras, one line each until opened */
 .slim { font: inherit; width: 100%; min-height: 2.875rem; display: flex; align-items: center; gap: .625rem; padding: .375rem .875rem; margin-bottom: .625rem; border: 1px solid var(--edge); border-radius: .75rem; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; list-style: none; }
 .slim::-webkit-details-marker { display: none; }

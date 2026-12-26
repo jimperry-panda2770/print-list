@@ -2,7 +2,7 @@
 (() => {
   // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
   // const VERSION = 11;
-  const APP = self.APP || { version: '11.0.0', notes: [] };
+  const APP = self.APP || { version: '11.1.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -336,11 +336,11 @@
       at('more', 'More', 0, moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search', 'help', 'feedback'].includes(tab) ? 'true' : null));
     // Icons to save room. The name of each one is read aloud, and shows when a mouse rests on it.
     const tool = (name, fn, on, key, extra = '') => h('button', { type: 'button', class: 'tool', 'aria-label': name + extra, title: name + extra, 'aria-current': on ? 'page' : null, 'data-key': key, onclick: fn }, icon(name), extra ? h('span', { class: 'dot-new', 'aria-hidden': 'true' }) : null);
-    const fresh = !admin && use('feedback') ? unread().length : 0;
+    const fresh = !use('feedback') ? 0 : admin ? newFeedback().length : unread().length;
     $('who').replaceChildren(h('span', { class: 'me' }, data.me.name), h('div', { class: 'tools' },
       admin ? tool('Search', () => openTab('search'), tab === 'search', 'nav-search') : null,
-      !admin && use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : null,
-      tool('Help', () => (tab === 'help' ? show(true) : helpDialog(HELP[tab] ? tab : 'app')), tab === 'help', 'help')));
+      use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : null,
+      tool('Help', () => (tab === 'help' ? show(true) : helpDialog(tab === 'feedback' && admin ? 'adminnotes' : HELP[tab] ? tab : 'app')), tab === 'help', 'help')));
   }
   // A list of choices that slides up from the bottom. Each choice closes it first, then does its job.
   function sheet(title, choices, cls = '') {
@@ -359,7 +359,7 @@
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
   function show(moveFocus) {
-    if (!tabs().some(([k]) => k === tab) && tab !== 'help' && !(tab === 'feedback' && data.me.role === 'Client' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
+    if (!tabs().some(([k]) => k === tab) && tab !== 'help' && !(tab === 'feedback' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
     const was = document.activeElement && document.activeElement.getAttribute('data-key');
     const inMain = $('main').contains(document.activeElement);
     drawNav();
@@ -583,39 +583,49 @@
   }
 
   /* ---------- Feedback about the app ---------- */
-  const newFeedback = () => (use('feedback') ? data.feedback.filter((f) => f.status === 'New') : []);
+  const mineToo = (f) => data.me.role === 'Admin' && f.person === data.me.name; // the admin's own notes, which nobody needs to be told about
+  const newFeedback = () => (use('feedback') ? data.feedback.filter((f) => f.status === 'New' && !mineToo(f)) : []);
   const seenKey = () => 'feedback.' + data.me.name;
   // A client's items that were answered since they last looked
   const unread = () => data.feedback.filter((f) => f.status !== 'New' && f.updated > (box.get(localStorage, seenKey()) || ''));
   const FB_WORD = { New: 'Sent', Planned: 'Planned', Done: 'Done', 'Not now': 'Not now' };
   function noteCard(f, ...buttons) {
     const admin = data.me.role === 'Admin';
-    return h('li', { class: 'card flat' }, h('div', { class: 'note-top' }, h('h3', {}, f.kind + (admin ? ' from ' + f.person : '')), badge('Plain', admin ? f.status : FB_WORD[f.status])),
-      h('p', { class: 'said' }, f.message), f.reply ? h('p', { class: 'said reply' }, h('strong', {}, admin ? 'Your reply: ' : 'Reply: '), f.reply) : null,
+    return h('li', { class: 'card flat' }, h('div', { class: 'note-top' }, h('h3', {}, f.kind + (admin ? ' from ' + (mineToo(f) ? 'you' : f.person) : '')), badge('Plain', admin ? f.status : FB_WORD[f.status])),
+      h('p', { class: 'said' }, f.message), f.reply ? h('p', { class: 'said reply' }, h('strong', {}, mineToo(f) ? 'Note: ' : admin ? 'Your reply: ' : 'Reply: '), f.reply) : null,
       h('p', { class: 'hint' }, (f.added ? day(localDay(f.added)) : '') + (admin && f.screen ? ', from ' + f.screen : '') + (admin && f.app ? ', version ' + f.app : '')), buttons.length ? h('div', { class: 'row' }, buttons) : null);
   }
   function feedbackScreen() {
+    const admin = data.me.role === 'Admin';
     note = note || { id: newId(), kind: 'Idea', message: '' };
     const now = data.feedback.reduce((m, f) => (f.status !== 'New' && f.updated > m ? f.updated : m), '');
-    if (unread().length) { box.set(localStorage, seenKey(), now); drawNav(); }
-    const words = field({ id: 'fb', label: 'Your message', kind: 'area', max: 500, value: note.message, need: true, key: 'fb', hint: 'What would make Print List better for you? Up to 500 characters.' });
+    if (!admin && unread().length) { box.set(localStorage, seenKey(), now); drawNav(); }
+    const words = field({ id: 'fb', label: 'Your message', kind: 'area', max: 500, value: note.message, need: true, key: 'fb', hint: (admin ? 'Your own ideas and problems to fix, kept with everyone else’s.' : 'What would make Print List better for you?') + ' Up to 500 characters.' });
     words.input.addEventListener('input', () => { note.message = words.input.value; });
     const pick = (v) => { const i = h('input', { type: 'radio', name: 'fbkind', value: v, 'data-key': 'fb-' + v, onchange: () => { note.kind = v; } }); i.checked = note.kind === v; return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, v)); };
-    const go = h('button', { type: 'submit', class: 'btn main', 'data-key': 'fbgo' }, 'Send feedback');
-    const label = (TABS.Client.find(([k]) => k === noteFrom) || ['', noteFrom === 'help' ? 'Help' : ''])[1];
+    const go = h('button', { type: 'submit', class: 'btn main', 'data-key': 'fbgo' }, admin ? 'Save feedback' : 'Send feedback');
+    const label = (TABS[data.me.role].find(([k]) => k === noteFrom) || ['', { help: 'Help', settings: 'Settings', quick: 'Quick list' }[noteFrom] || ''])[1];
     return screen('Feedback', h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       if (!checkAll([words])) return;
       const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
-      if (out) { note = null; show(true); say('Feedback sent. Thank you.', 'good'); }
+      if (out) { note = null; show(true); say(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.', 'good'); }
     } }, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, h('div', {}, go)),
-      h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.'));
+      ...(admin ? inbox() : [h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.')]));
   }
   function answerForm(f) {
-    formDialog('Reply to ' + f.person, [
-      { id: 'reply', label: 'Reply (optional)', kind: 'area', max: 500, value: f.reply, hint: f.person + ' will see this.' },
+    const own = mineToo(f);
+    formDialog(own ? 'Change status' : 'Reply to ' + f.person, [
+      { id: 'reply', label: own ? 'Note (optional)' : 'Reply (optional)', kind: 'area', max: 500, value: f.reply, hint: own ? 'Only you see this.' : f.person + ' will see this.' },
       { id: 'fbstatus', label: 'Status', kind: 'select', value: f.status === 'New' ? 'Planned' : f.status, options: ['Planned', 'Done', 'Not now', 'New'].map((v) => [v, v]) },
     ], 'Save', (v) => ['answer', { id: f.id, status: v.fbstatus, reply: v.reply }, 'Reply saved.'], null, f.message);
+  }
+  // Every message, for the admin
+  function inbox() {
+    const b = (f, text, key, fn) => btn(text, fn, '', { 'aria-label': text + ', ' + f.kind + ' from ' + (mineToo(f) ? 'you' : f.person), 'data-key': 'fs' + key + '-' + f.id });
+    return [h('h2', { class: 'group' }, 'All feedback' + (data.feedback.length ? ' (' + data.feedback.length + ')' : '')),
+      data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f, b(f, mineToo(f) ? 'Change status' : f.status === 'New' ? 'Reply' : 'Change', 'r', () => answerForm(f)), b(f, 'Delete', 'x', () => dropNote(f)))))
+        : h('p', { class: 'hint' }, 'Nothing yet. What you and your clients write shows here.')];
   }
   // New feedback, at the top of the admin's first screen
   function feedbackPanel() {
@@ -623,14 +633,14 @@
     if (!list.length) return null;
     const one = (f) => {
       const b = (text, key, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + f.kind + ' from ' + f.person, 'data-key': 'fb' + key + '-' + f.id });
-      const set = (status) => (e) => act(e.currentTarget, 'answer', { id: f.id, status }, 'Marked ' + status + '. It’s in Settings, under Feedback.');
+      const set = (status) => (e) => act(e.currentTarget, 'answer', { id: f.id, status }, 'Marked ' + status + '. It’s on the Feedback screen.');
       return noteCard(f, b('Reply', 'r', () => answerForm(f), 'main'), b('Planned', 'p', set('Planned')), b('Done', 'd', set('Done')), b('Not now', 'n', set('Not now')));
     };
     return h('section', { class: 'notes' }, h('h2', { class: 'group' }, 'New feedback (' + list.length + ')'), h('ul', { class: 'list', role: 'list' }, list.map(one)), h('h2', { class: 'group' }, 'Print requests'));
   }
   function dropNote(f) {
     const go = btn('Delete', () => actIn(d, go, 'dropFeedback', { id: f.id }, 'Feedback deleted.'), 'main');
-    const d = dialog('Delete this feedback?', h('p', { class: 'said' }, f.message), h('p', {}, 'It also disappears for ' + f.person + '. This can’t be undone.'), h('div', { class: 'row' }, go, btn('Keep it', () => d.close())));
+    const d = dialog('Delete this feedback?', h('p', { class: 'said' }, f.message), h('p', {}, (mineToo(f) ? '' : 'It also disappears for ' + f.person + '. ') + 'This can’t be undone.'), h('div', { class: 'row' }, go, btn('Keep it', () => d.close())));
   }
 
   /* ---------- Requests ---------- */
@@ -1793,12 +1803,10 @@
       h('summary', { 'data-key': 'fold-' + key }, h('h2', {}, title), h('span', { class: 'brief' }, brief)), h('div', { class: 'inside' }, inside));
     const some = (n, one, many) => (n ? n + ' ' + (n === 1 ? one : many) : 'None yet'), box2 = (...x) => h('div', { class: 'card flat' }, x), money2 = use('invoices'), costs = use('costs'), row = (x) => h('div', { class: 'row bottom-gap' }, x);
     const names = [['calendar', 'Calendar'], ['costs', 'Costs'], ['invoices', 'Invoices'], ['feedback', 'Feedback']].filter(([k]) => use(k)).map((x) => x[1]);
-    const fresh = newFeedback().length;
     return screen('Settings', h('p', { class: 'hint' }, 'Tap a section to open it.'),
       part('printers', 'Printers', some(on.length, 'printer', 'printers'), row(btn('Add a printer', () => printerForm(), 'main', { 'data-key': 'padd' })), list(on.map(printer), 'No printers yet. Add one so you can queue prints.'), old('Retired', off.map(printer))),
       part('clients', 'Clients', some(here.length, 'client', 'clients'), row(btn('Add a client', () => clientForm(), 'main', { 'data-key': 'cadd' })), list(here.map(person), 'No clients yet.'), old('Turned off', gone.map(person))),
       part('use', 'What you use', names.length ? names.join(', ') : 'Requests and queue only', box2(facts([['Calendar', use('calendar') ? 'On' : 'Off'], ['Costs', costs ? 'On' : 'Off'], ['Invoices', money2 ? 'On' : 'Off'], ['Feedback', use('feedback') ? 'On' : 'Off']]), h('p', { class: 'hint' }, 'Turning one off hides it. Nothing is deleted.'), row(btn('Edit', useForm, '', { 'data-key': 'use', 'aria-label': 'Edit, What you use' })))),
-      use('feedback') ? part('feedback', 'Feedback', fresh ? fresh + ' new' : some(data.feedback.length, 'message', 'messages'), list(data.feedback.map((f) => { const b = (text, key, fn) => btn(text, fn, '', { 'aria-label': text + ', ' + f.kind + ' from ' + f.person, 'data-key': 'fs' + key + '-' + f.id }); return noteCard(f, b(f.status === 'New' ? 'Reply' : 'Change', 'r', () => answerForm(f)), b('Delete', 'x', () => dropNote(f))); }), 'Nothing yet. Clients can send feedback with the button at the top of their screen.')) : null,
       use('calendar') ? part('sched', 'Scheduling', quietSet() ? 'Quiet ' + quietText() : 'No quiet time', box2(facts([['Between prints', lasts(gap())], ['Shortest hold', lasts(LEAST)], ['Quiet time', quietText()], ...(quietSet() ? [['Finish by', wall(quietSet().from + quietSet().grace)]] : [])]), row(btn('Edit', gapForm, '', { 'data-key': 'gap', 'aria-label': 'Edit, Scheduling' })))) : null,
       costs ? part('rates', 'Rates', cash(s.spoolPrice) + ' spool, ' + cash(s.laborRate) + ' an hour', box2(facts([['Spool', cash(s.spoolPrice) + ' for ' + s.spoolGrams + ' g'], ['Electricity', cash(s.kwhRate) + ' per kWh'], ['Labor', cash(s.laborRate) + ' per hour'],
         ['Failure buffer', pct(s.bufferPct)], ['Packaging and fees', cash(s.packaging)], ['Markup', pct(s.markupPct)]]), row(btn('Edit rates', ratesForm, '', { 'data-key': 'rates' })))) : null,
@@ -1814,7 +1822,7 @@
     { id: 'useCalendar', label: 'Calendar and scheduling', kind: 'check', value: v.useCalendar, hint: 'Start times, print estimates, quiet time and what fits next' },
     { id: 'useCosts', label: 'Costs', kind: 'check', value: v.useCosts, hint: 'What each print costs you' },
     { id: 'useInvoices', label: 'Invoices', kind: 'check', value: v.useInvoices, when: (x) => x.useCosts, hint: 'Bills and packing slips. These need Costs.' },
-    { id: 'useFeedback', label: 'Feedback', kind: 'check', value: v.useFeedback, hint: 'Lets clients send you ideas, problems and questions about the app' }]; };
+    { id: 'useFeedback', label: 'Feedback', kind: 'check', value: v.useFeedback, hint: 'A place for ideas, problems and questions about the app, from you and your clients' }]; };
   function useForm() { formDialog('What you use', useDefs(), 'Save', (values) => ['settings', { values }, 'Saved.'], null, 'Turning one off hides it. Nothing is deleted, and you can turn it back on any time.'); }
   function printerDefs(p) {
     const known = data.printTypes.map((t) => t.name), other = p && !known.includes(p.type), v = p || { make: 'Bambu Lab' };
@@ -2052,11 +2060,12 @@
   const HELP = {
     quick: ['Quick list', ['Every approved print is here in order of its print number.', 'Copy puts the number on your clipboard, ready for Bambu Handy.', 'Tap a printer to put the print in its queue. Tap another one to switch.', 'Tap Printed when it’s done. Undo is at the bottom of the page.', 'Tick several to do them together.', 'Costs aren’t asked for here. They wait on the Costs screen.', 'To hold a time or show a print as printing, use Queue.']],
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
+    adminnotes: ['Feedback', ['The speech bubble at the top opens this. A yellow dot means a client wrote something new.', 'Use the form to note your own ideas, problems and questions about the app. Clients never see those.', 'Everything you and your clients write is listed below it. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, the speech bubble goes away for everyone.']],
     feedback: ['Feedback', ['Use this to suggest a change to the app, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
-    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. Older feedback is in Settings, under More.']],
+    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
     queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
@@ -2064,7 +2073,7 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
+    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new. Credits, beside it, shows who made the app.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
   function helpDialog(k) {
@@ -2074,12 +2083,16 @@
       data && data.me.role === 'Admin' ? go('Run setup', () => setup()) : null));
   }
   function helpScreen() {
-    const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : use('feedback') ? ['feedback'] : []), 'app'];
+    const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'app'];
     return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null,
       btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })),
       ...pages.map((k) => h('section', {}, h('h2', { class: 'group' }, HELP[k][0]), tips(k))),
       h('section', {}, h('h2', { class: 'group' }, 'Version'), h('p', {}, 'You have version ' + APP.version + '.'),
-        h('div', { class: 'row' }, btn('What’s new', () => news(ready ? 'ready' : 'all'), '', { 'data-key': 'news' }))));
+        h('div', { class: 'row' }, btn('What’s new', () => news(ready ? 'ready' : 'all'), '', { 'data-key': 'news' }), btn('Credits', creditsDialog, '', { 'data-key': 'credits' }))));
+  }
+  function creditsDialog() {
+    const d = dialog('Credits', h('div', { class: 'credits' }, h('p', { class: 'by' }, 'Print List'), h('p', {}, 'Idea, design direction and testing by ', h('strong', {}, 'Jim')), h('p', {}, 'Design and code by ', h('strong', {}, 'Claude'), ', made by Anthropic'), h('p', { class: 'hint' }, 'Version ' + APP.version)),
+      h('div', { class: 'row' }, btn('Close', () => d.close(), 'main')));
   }
 
   /* ---------- Quick walkthrough ---------- */
@@ -2095,7 +2108,7 @@
     ],
     Admin: [
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
-      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Settings and Sign out.'), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Copy the print number into Bambu Handy to start it.')]],
       ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. The calendar shows it all by day.')], 'calendar'],
@@ -2117,7 +2130,7 @@
   }
   function tour(at) {
     const list = tourCards(), w = steps('Quick walkthrough'), key = tourKey();
-    w.d.addEventListener('close', () => box.set(localStorage, key, 1));
+    box.set(localStorage, key, 1);
     const go = (n) => {
       const last = n === list.length - 1, todo = last && setupLeft().length;
       w.page(list[n][0], 'Card ' + (n + 1) + ' of ' + list.length, n + 1, list.length, list[n][1](), [n ? btn('Back', () => go(n - 1)) : null, last ? null : btn('Skip', () => w.d.close()),

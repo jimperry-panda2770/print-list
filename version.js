@@ -4,8 +4,14 @@
 // This file is public: never put names, codes or prices in it.
 self.APP = {
   id: 'printlist',
-  version: '11.0.0',
+  version: '11.1.0',
   notes: [
+    { version: '11.1.0', date: 'December 25, 2026', items: [
+      'Help has a Credits button that shows who made the app.'
+    ], admin: [
+      'The speech bubble at the top is now there for you too. Use it to save your own ideas and problems.',
+      'All feedback is on that one screen, instead of under Settings. A yellow dot means a client wrote something new.'
+    ] },
     { version: '11.0.0', date: 'December 25, 2026', items: [
       'The menu is now at the bottom, in reach of your thumb. More has Refresh and Sign out.',
       'Each print takes less room. Tap its name to see the details.',
