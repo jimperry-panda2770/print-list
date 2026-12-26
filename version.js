@@ -4,8 +4,14 @@
 // This file is public: never put names, codes or prices in it.
 self.APP = {
   id: 'printlist',
-  version: '10.1.0',
+  version: '10.2.0',
   notes: [
+    { version: '10.2.0', date: 'December 25, 2026', items: [
+      'A clear “Saving” message shows while something saves, and the screen waits until it’s done.',
+      'A green message confirms what was saved.',
+      'If something goes wrong, a red message says why and stays until you close it. What you typed is kept.',
+      'If the connection drops while saving, the app reloads your list so you can check before trying again.'
+    ] },
     { version: '10.1.0', date: 'December 25, 2026', items: [
       'Updates now tell you what’s new before you install them. Choose Update now or Later.',
       'Help has a What’s new list, so you can look back at earlier changes.',

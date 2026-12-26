@@ -16,6 +16,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 **For everyone**
 - Help on every screen, a quick walkthrough, and install steps for Android, iPhone and computers
 - A message that says what's new before each update
+- Clear messages while saving, when it's saved, and if something goes wrong
 
 The version number and update notes are in `version.js`.
 
@@ -105,6 +106,7 @@ If `version.js` isn't changed, phones keep the old copy.
 
 - **The People, Colors and Requests tabs are missing**: choose **Print List > Set up tabs** in the Sheet.
 - **"Setup is not finished"**: check the URL in `config.js`.
+- **"This may or may not have saved"**: the connection dropped before the answer came back. Check the list before you try again.
 - **"The list did not answer"**: check that **Who has access** is **Anyone**.
 - **An update doesn't show up**: open **Help > What's new > Check for updates**. GitHub can take about 10 minutes to publish.
 - **Print List isn't in the Share menu**: remove the app, then install it again from Chrome.

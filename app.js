@@ -2,7 +2,7 @@
 (() => {
   // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
   // const VERSION = 11;
-  const APP = self.APP || { version: '10.1.0', notes: [] };
+  const APP = self.APP || { version: '10.2.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -30,12 +30,25 @@
     return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
   }
 
+  // The small message at the bottom. kind: 'good' something was saved, 'bad' a problem that stays until closed, or nothing
   let noticeTimer;
-  function say(text) {
+  const lift = (n) => { if (!n.showPopover || !n.firstChild) return; try { if (n.matches(':popover-open')) n.hidePopover(); n.showPopover(); } catch { /* still shows, just under a form */ } };
+  for (const k of ['role', 'aria-live']) $('notice').removeAttribute(k); // hear() reads it out instead, so it isn't read twice
+  $('notice').setAttribute('popover', 'manual');
+  function quiet() {
     clearTimeout(noticeTimer);
-    $('notice').textContent = '';
-    requestAnimationFrame(() => { $('notice').textContent = text; });
-    noticeTimer = setTimeout(() => { $('notice').textContent = ''; }, 8000);
+    const n = $('notice');
+    try { if (n.hidePopover && n.matches(':popover-open')) n.hidePopover(); } catch { /* not open */ }
+    n.replaceChildren(); n.className = 'notice';
+  }
+  function say(text, kind) {
+    quiet();
+    const n = $('notice');
+    n.className = 'notice' + (kind ? ' ' + kind : '');
+    n.append(...[kind === 'good' ? icon('Printed') : kind === 'bad' ? icon('Late') : null, h('span', {}, text), kind === 'bad' ? btn('Close', () => { quiet(); const t = document.querySelector('h1'); if (t) t.focus(); }) : null].filter(Boolean));
+    lift(n); // above any form that is open
+    hear(text);
+    if (kind !== 'bad') noticeTimer = setTimeout(quiet, kind === 'good' ? 4000 : 8000);
   }
 
   // Spoken by a screen reader only
@@ -51,6 +64,26 @@
     p.setAttribute('d', SVG[name]); s.append(p);
     return s;
   }
+
+  /* ---------- Saving: covers the screen so nothing else can be tapped until it finishes ---------- */
+  let holding = null;
+  const cover = {
+    on(text) {
+      cover.off(); quiet();
+      const words = h('p', { tabindex: '-1', role: 'status' }, text), d = h('dialog', { class: 'saving', 'aria-label': text }, h('span', { class: 'spin', 'aria-hidden': 'true' }), words);
+      d.addEventListener('cancel', (e) => e.preventDefault());
+      // Phones let a second Back press through, so put it straight up again if it isn't done
+      d.addEventListener('close', () => { if (holding && holding.d === d) d.showModal(); else d.remove(); });
+      document.body.append(d);
+      holding = { d, words, slow: setTimeout(() => { words.textContent = 'Still saving. Keep the app open.'; }, 8000) };
+      d.showModal(); words.focus();
+    },
+    say(text) { if (holding) { clearTimeout(holding.slow); holding.words.textContent = text; } },
+    off() { if (!holding) return; const { d, slow } = holding; holding = null; clearTimeout(slow); d.close(); d.remove(); },
+  };
+  window.addEventListener('beforeunload', (e) => { if (holding) e.preventDefault(); });
+  // A form the person is filling in, not counting the saving message
+  const formOpen = () => document.querySelector('dialog[open]:not(.saving)');
 
   /* ---------- MakerWorld links ---------- */
   // Accepts a link, share text that contains a link, or just the print number.
@@ -104,6 +137,7 @@
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 30000);
     let out;
+    const sent = navigator.onLine !== false; // offline from the start means nothing was sent
     try {
       const res = await fetch(API_URL, {
         method: 'POST', redirect: 'follow', credentials: 'omit', signal: stop.signal,
@@ -113,7 +147,7 @@
     } catch {
       throw Object.assign(new Error(navigator.onLine === false
         ? 'You are offline. Connect to the internet, then try again.'
-        : 'The list did not answer. Check your connection and try again.'), { code: 'network' });
+        : 'The list did not answer. Check your connection and try again.'), { code: 'network', sent });
     } finally { clearTimeout(timer); }
     if (!out.ok) {
       if (out.code === 'auth') { signOut(out.message); }
@@ -133,44 +167,61 @@
   function signOut(message) {
     note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
     box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null);
+    cover.off();
     document.querySelectorAll('dialog').forEach((d) => d.close());
     signIn(message);
   }
 
-  // Runs one save at a time. Returns the reply, or null after showing the problem.
+  // Runs one save at a time, with the screen covered. Returns the reply, or null after showing the problem.
+  let saves = 0; // so a list that was asked for before a save can't overwrite the newer one
   async function act(button, action, body, done) {
     if (busy) return null;
-    busy = true;
-    const label = button.textContent;
+    busy = true; saves++;
     button.setAttribute('aria-disabled', 'true');
-    button.textContent = 'Saving…';
+    cover.on('Saving…');
     try {
       const out = await api(action, body);
       take(out);
-      if (done) { show(); say(done); }
+      cover.off();
+      if (done) { show(); say(done, 'good'); }
       return out;
     } catch (e) {
+      if (e.code === 'auth') return null;
       lastProblem = e.message;
-      if (e.code !== 'auth') {
-        say(e.message);
-        if (e.code === 'stale' || e.code === 'gone') refresh(true);
+      if (e.code === 'network') {
+        if (e.sent) {
+          // The request may have arrived even though the answer didn't, so look before anyone tries again.
+          cover.say('Connection dropped. Checking your list…');
+          const fresh = await reload();
+          lastProblem = 'The connection dropped, so this may or may not have saved. ' + (fresh
+            ? (formOpen() ? 'Your list was just reloaded. Close this form and check it before you try again.' : tab === 'add' ? 'Check your requests before you send it again.' : 'Your list was just reloaded, so check it before you try again.')
+            : 'When you’re back online, check your list before you try again.');
+        } else lastProblem = 'You are offline, so nothing was saved. Connect to the internet, then try again.';
       }
+      cover.off();
+      if (!formOpen()) say(lastProblem, 'bad'); // a form shows the problem itself
+      if (e.code === 'stale' || e.code === 'gone') reload();
       return null;
     } finally {
+      cover.off();
       busy = false;
       button.removeAttribute('aria-disabled');
-      button.textContent = label;
     }
   }
-  async function refresh(quiet) {
-    if (!token || (busy && !quiet)) return;
-    try {
-      const before = lastJson;
-      take(await api('list'));
-      const typing = tab === 'add' || draftInvoice || /^(by-|f-fb|q$)/.test((document.activeElement || {}).id || '') || document.querySelector('dialog[open]');
-      if (before !== lastJson) { drawNav(); if (!typing) show(); }
-      if (!quiet) say('List is up to date.');
-    } catch (e) { if (!quiet && e.code !== 'auth') say(e.message); }
+  // Gets the newest list and redraws it, unless someone is typing. Returns true if it worked.
+  async function reload() {
+    const at = saves, before = lastJson;
+    const out = await api('list').catch(() => null);
+    if (!out || at !== saves || !token) return false;
+    try { take(out); } catch { return false; }
+    const typing = tab === 'add' || draftInvoice || /^(by-|f-fb|q$)/.test((document.activeElement || {}).id || '') || formOpen();
+    if (before !== lastJson) { drawNav(); if (!typing) show(); }
+    return true;
+  }
+  async function refresh(silent) {
+    if (!token || busy) return;
+    const worked = await reload();
+    if (!silent && token) worked ? say('List is up to date.') : say('The list did not answer. Check your connection and try again.', 'bad');
   }
 
   /* ---------- Screens ---------- */
@@ -207,16 +258,17 @@
       if (busy) return;
       err.textContent = ''; code.removeAttribute('aria-invalid'); problem.hidden = true;
       if (!code.value.trim()) { err.textContent = 'Type your code first.'; code.setAttribute('aria-invalid', 'true'); code.focus(); return; }
-      busy = true; go.setAttribute('aria-disabled', 'true'); go.textContent = 'Signing in…';
+      busy = true; go.setAttribute('aria-disabled', 'true'); cover.on('Signing in…');
       try {
         const out = await api('login', { token: undefined, code: code.value, role: role(), remember: keep.checked });
         token = out.token;
         box.set(keep.checked ? localStorage : sessionStorage, 'token', token);
-        take(out); show(true); welcome();
+        take(out); cover.off(); show(true); welcome();
       } catch (ex) {
+        cover.off();
         if (ex.code === 'code') { err.textContent = ex.message; code.setAttribute('aria-invalid', 'true'); code.select(); code.focus(); }
         else { problem.textContent = ex.message; problem.hidden = false; }
-      } finally { busy = false; go.removeAttribute('aria-disabled'); go.textContent = 'Sign in'; }
+      } finally { cover.off(); busy = false; go.removeAttribute('aria-disabled'); }
     } },
       h('fieldset', {}, h('legend', {}, 'Who is this?'), h('div', { class: 'choices' }, pick('Client', 'Client', true), pick('Admin', 'Admin', false))),
       h('div', { class: 'field' }, codeLabel, h('div', { class: 'row' }, code, see), err),
@@ -362,7 +414,7 @@
       show(); window.scrollTo(0, y);
       const el = next && document.querySelector('[data-row="' + CSS.escape(next.key) + '"] h3');
       (el || document.querySelector('h1')).focus({ preventScroll: true });
-      say([q.done ? said(q.done) : '', ...q.problems.slice(0, 2)].filter(Boolean).join(' '));
+      say([q.done ? said(q.done) : '', ...q.problems.slice(0, 2)].filter(Boolean).join(' '), q.problems.length ? '' : 'good');
     }
     const name = (list, n) => (list.length === 1 ? list[0].i.name + ' is' : n + (n === 1 ? ' print is' : ' prints are'));
     const put = (button, list, m) => run(button, list, {
@@ -400,7 +452,7 @@
       printers.length ? h('p', { class: 'hint gap' }, 'Tap a printer to put a print in its queue. Tap Printed when it’s done.') : h('p', { class: 'warn' }, 'Add a printer in Settings first.'), bulk,
       section('Needs a printer', waitingFor, 'Every approved print is on a printer.'), section('On a printer', going, 'Nothing is on a printer yet.'),
       undone.length ? h('section', {}, h('h2', { class: 'group' }, 'Just marked printed'), h('ul', { class: 'prints', role: 'list' }, undone.map(({ d, i, p }) => h('li', {}, h('span', { class: 'grow' }, i.number + ', ' + i.name + ', ' + copies(p.copies)),
-        btn('Undo', async (e) => { const y = window.scrollY, out = await act(e.currentTarget, 'print', { print: d.id, status: d.status, when: d.when, quietOk: d.quietOk }); if (out) { justDone = justDone.filter((x) => x !== d); show(); window.scrollTo(0, y); say(i.name + ' is back on the list.'); } }, '', { 'aria-label': 'Undo, ' + i.name, 'data-key': 'qu-' + d.id }))))) : null);
+        btn('Undo', async (e) => { const y = window.scrollY, out = await act(e.currentTarget, 'print', { print: d.id, status: d.status, when: d.when, quietOk: d.quietOk }); if (out) { justDone = justDone.filter((x) => x !== d); show(); window.scrollTo(0, y); say(i.name + ' is back on the list.', 'good'); } }, '', { 'aria-label': 'Undo, ' + i.name, 'data-key': 'qu-' + d.id }))))) : null);
     drawBulk();
     withRefresh(h1);
     return h1;
@@ -517,7 +569,7 @@
       e.preventDefault();
       if (!checkAll([words])) return;
       const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
-      if (out) { note = null; show(true); say('Feedback sent. Thank you.'); }
+      if (out) { note = null; show(true); say('Feedback sent. Thank you.', 'good'); }
     } }, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, h('div', {}, go)),
       h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.'));
   }
@@ -1048,7 +1100,7 @@
       saveDraft(null);
       tab = parent ? 'approved' : 'mine';
       show(true);
-      say(parent ? label + ' is approved.' : label + ' was sent for review.');
+      say(parent ? label + ' is approved.' : label + ' was sent for review.', 'good');
     }
     const form = h('form', { novalidate: true, oninput: keep, onchange: keep, onsubmit: (e) => { e.preventDefault(); send(); } },
       h('div', { class: 'field' }, h('p', { class: 'hint', id: 'find-hint' }, 'Don’t have a model yet? Find one, then share it to Print List or copy its link.'),
@@ -1074,6 +1126,7 @@
     });
     document.body.append(d);
     d.showModal();
+    lift($('notice')); // keeps a message that just appeared above this form
     return d;
   }
   // Problems inside a dialog are shown there, because the page behind it is out of reach.
@@ -1081,7 +1134,7 @@
     let p = d.querySelector('.problem');
     if (p) p.remove();
     const out = await act(button, action, body);
-    if (out) { d.close(); say(done); return out; }
+    if (out) { d.close(); say(done, 'good'); return out; }
     if (d.isConnected) {
       p = h('p', { class: 'problem', role: 'alert' }, lastProblem);
       d.querySelector('h2').after(p);
@@ -1611,7 +1664,7 @@
       const out = await act(go, 'invoice', { id: v.id, real, client: v.client, from: v.from, to: v.to, prints, waiveMarkup: !!v.waiveMarkup, discount: readNumber(v.discount), extra: readNumber(v.extra),
         extraLabel: v.extraLabel, delivery: v.delivery, note: v.note, taxPct: real ? readNumber(v.taxPct) : null, taxExempt: !!v.taxExempt, due: v.due });
       if (!out) return;
-      draftInvoice = null; paper = { id: out.invoice, slip: false }; show(true); say('Invoice created.');
+      draftInvoice = null; paper = { id: out.invoice, slip: false }; show(true); say('Invoice created.', 'good');
     } }, parts, h('div', { class: 'row' }, c ? go : null, btn('Cancel', () => { draftInvoice = null; show(true); })));
     return screen('New invoice', practice(), form);
   }
@@ -1903,7 +1956,7 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    app: ['Using the app', ['Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
+    app: ['Using the app', ['Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
   function helpDialog(k) {
