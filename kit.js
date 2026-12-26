@@ -157,7 +157,7 @@ const allTasks = () => self.ROLE !== 'admin' ? [] : [...(APP.checks?.() || []).m
 const taskDone = () => store.get('tasks') || {};
 const openTasks = () => allTasks().filter(t => t.auto || !taskDone()[t.id]);
 const later = new Set(); // hidden until the app is opened again
-const taskHtml = t => `<div class="task"><h3>${esc(t.title)}</h3><ol>${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><div class="duo">${t.url ? `<a class="btn main" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(t.open || 'Open Google')}</a>` : ''}${t.auto ? '' : `<button class="btn" type="button" data-k="taskdone" data-id="${esc(t.id)}">Done</button>`}</div></div>`;
+const taskHtml = t => `<div class="task"><h3>${esc(t.title)}</h3><ol>${t.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol><div class="duo">${t.url ? `<a class="btn main" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(t.open || 'Open Google')}</a>` : ''}${t.go ? `<button class="btn main" type="button" data-k="${esc(t.go)}">${esc(t.open)}</button>` : ''}${t.auto ? '' : `<button class="btn" type="button" data-k="taskdone" data-id="${esc(t.id)}">Done</button>`}</div></div>`;
 // The card at launch. Returns nothing when there's nothing to do.
 const taskCard = () => { const l = openTasks().filter(t => !later.has(t.id)); return l.length ? `<section class="kcard" aria-label="For you to do"><h2>${l.length === 1 ? 'One thing' : l.length + ' things'} for you to do</h2><p>${l.map(t => esc(t.title)).join('. ')}.</p><div class="duo"><button class="btn main" type="button" data-k="tasks">Show me how</button><button class="btn" type="button" data-k="tasklater">Later</button></div></section>` : ''; };
 ACTIONS.tasks = () => {

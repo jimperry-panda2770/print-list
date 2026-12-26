@@ -164,7 +164,7 @@
     if (out.version > 7) { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
     if (out.version !== 7) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
-    data = { me: out.me, canStop: out.canStop === true, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
+    data = { me: out.me, canStop: out.canStop === true, googleReady: out.googleReady === true, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
       colors: out.colors.slice().sort((a, b) => first(a) - first(b)) };
     lastJson = JSON.stringify(data); self.ROLE = data.me.role === 'Admin' ? 'admin' : 'user';
@@ -173,7 +173,7 @@
     box.set(localStorage, 'lookFor', lookKey());
   }
   function signOut(message) {
-    self.ROLE = '';
+    self.ROLE = ''; GoogleIn.forget();
     note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
     box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null);
     cover.off();
@@ -262,28 +262,33 @@
       see.setAttribute('aria-label', hidden ? 'Hide what I typed' : 'Show what I typed');
     }, '', { 'aria-label': 'Show what I typed' });
     const go = h('button', { type: 'submit', class: 'btn main' }, 'Sign in');
-    const form = h('form', { novalidate: true, onsubmit: async (e) => {
-      e.preventDefault();
+    const enter = async (action, what, bad) => {
       if (busy) return;
-      err.textContent = ''; code.removeAttribute('aria-invalid'); problem.hidden = true;
-      if (!code.value.trim()) { err.textContent = 'Type your code first.'; code.setAttribute('aria-invalid', 'true'); code.focus(); return; }
-      busy = true; go.setAttribute('aria-disabled', 'true'); cover.on('Signing in…');
+      problem.hidden = true; busy = true; go.setAttribute('aria-disabled', 'true'); cover.on('Signing in…');
       try {
-        const out = await api('login', { token: undefined, code: code.value, role: role(), remember: keep.checked });
+        const out = await api(action, { token: undefined, ...what, remember: keep.checked });
         token = out.token;
         box.set(keep.checked ? localStorage : sessionStorage, 'token', token);
         take(out); cover.off(); show(true); welcome();
       } catch (ex) {
         cover.off();
-        if (ex.code === 'code') { err.textContent = ex.message; code.setAttribute('aria-invalid', 'true'); code.select(); code.focus(); }
-        else { problem.textContent = ex.message; problem.hidden = false; }
+        if (ex.code === 'code' && bad) bad(ex.message); else { problem.textContent = ex.message; problem.hidden = false; }
       } finally { cover.off(); busy = false; go.removeAttribute('aria-disabled'); }
+    };
+    const google = h('div', { class: 'gbtn' });
+    const form = h('form', { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      err.textContent = ''; code.removeAttribute('aria-invalid'); problem.hidden = true;
+      if (!code.value.trim()) { err.textContent = 'Type your code first.'; code.setAttribute('aria-invalid', 'true'); code.focus(); return; }
+      enter('login', { code: code.value, role: role() }, (why) => { err.textContent = why; code.setAttribute('aria-invalid', 'true'); code.select(); code.focus(); });
     } },
       h('fieldset', {}, h('legend', {}, 'Who is this?'), h('div', { class: 'choices' }, pick('Client', 'Client', true), pick('Admin', 'Admin', false))),
       h('div', { class: 'field' }, codeLabel, h('div', { class: 'row' }, code, see), err),
       h('label', { class: 'check' }, keep, 'Keep me signed in on this device'),
       h('div', { class: 'row' }, go, btn('Help', helpSheet, '', { 'data-key': 'help' }), installed() ? null : btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })));
-    screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, form).focus();
+    screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, google, h('p', { class: 'or' }, 'or use a code'), form).focus();
+    GoogleIn.show(google, GOOGLE_CLIENT, (credential) => enter('google', { credential }));
   }
 
   // Calendar, costs and invoices can be switched off in Settings
@@ -1820,8 +1825,8 @@
     const printer = (p) => h('li', { class: 'card flat' }, h('h3', {}, p.title), facts([['Make', p.make], ['Model', p.model], ['Print type', p.type], ['Most copies', p.max], ...(use('costs') ? [['Price', cash(p.price)], ['Expected hours', p.hours], ['Average watts', p.watts]] : [])]),
       h('div', { class: 'row' }, b('Edit', p.title, 'pe-' + p.id, () => printerForm(p)),
         b(p.active ? 'Retire' : 'Bring back', p.title, 'pr-' + p.id, (e) => act(e.currentTarget, 'printer', { ...p, active: !p.active }, p.title + (p.active ? ' is retired.' : ' is back.')))));
-    const person = (c) => h('li', { class: 'card flat' }, h('h3', {}, c.name), facts([['Contact', [c.email, c.phone].filter(Boolean).join('\n')], ...(use('invoices') ? [['Billing', [c.billingName, c.address].filter(Boolean).join('\n')]] : []), ...(c.waiveMarkup ? [['Markup', 'Waived']] : []), ...(c.taxExempt ? [['Sales tax', 'Exempt']] : [])]),
-      h('div', { class: 'row' }, b('Edit', c.name, 'ce-' + c.name, () => clientForm(c)), b('New code', c.name, 'cc-' + c.name, () => codeDialog(c)),
+    const person = (c) => h('li', { class: 'card flat' }, h('h3', {}, c.name), facts([...(data.googleReady ? [['Sign-in', !c.google ? 'Code' : (c.codeOff ? 'Google' : 'Google or a code') + (c.googleUsed ? '' : ', not used yet')]] : []), ['Contact', [c.email, c.phone].filter(Boolean).join('\n')], ...(use('invoices') ? [['Billing', [c.billingName, c.address].filter(Boolean).join('\n')]] : []), ...(c.waiveMarkup ? [['Markup', 'Waived']] : []), ...(c.taxExempt ? [['Sales tax', 'Exempt']] : [])]),
+      h('div', { class: 'row' }, b('Edit', c.name, 'ce-' + c.name, () => clientForm(c)), c.codeOff ? null : b('New code', c.name, 'cc-' + c.name, () => codeDialog(c)),
         b(c.active ? 'Turn off' : 'Turn on', c.name, 'ca-' + c.name, (e) => act(e.currentTarget, 'client', { ...c, active: !c.active }, c.name + (c.active ? ' can no longer sign in.' : ' can sign in again.')))));
     const member = (m) => h('li', { class: 'card flat' }, h('h3', {}, m.designer), h('p', {}, !m.ends ? 'No end date' : (m.ends < data.today ? 'Ended ' : 'Until ') + day(m.ends)),
       h('div', { class: 'row' }, b('Edit', m.designer, 'me-' + m.id, () => memberForm(m)), b('Remove', m.designer, 'mr-' + m.id, (e) => act(e.currentTarget, 'dropMembership', { id: m.id }, 'Membership removed.'), 'danger')));
@@ -1832,6 +1837,7 @@
     const some = (n, one, many) => (n ? n + ' ' + (n === 1 ? one : many) : 'None yet'), box2 = (...x) => h('div', { class: 'card flat' }, x), money2 = use('invoices'), costs = use('costs'), row = (x) => h('div', { class: 'row bottom-gap' }, x);
     const names = [['calendar', 'Calendar'], ['costs', 'Costs'], ['invoices', 'Invoices'], ['feedback', 'Feedback']].filter(([k]) => use(k)).map((x) => x[1]);
     return screen('Settings', h('p', { class: 'hint' }, 'Tap a section to open it.'),
+      data.googleReady ? part('mine', 'Your sign-in', data.me.codeOff ? 'Google' : data.me.google ? data.me.googleUsed ? 'Google or your PIN' : 'PIN. Google not used yet' : 'PIN', box2(facts([['Google', data.me.google || 'Not added yet'], ['PIN', data.me.codeOff ? 'Off' : 'On']]), row(btn('Edit', myForm, '', { 'data-key': 'mysign', 'aria-label': 'Edit, Your sign-in' })))) : null,
       part('printers', 'Printers', some(on.length, 'printer', 'printers'), row(btn('Add a printer', () => printerForm(), 'main', { 'data-key': 'padd' })), list(on.map(printer), 'No printers yet. Add one so you can queue prints.'), old('Retired', off.map(printer))),
       part('clients', 'Clients', some(here.length, 'client', 'clients'), row(btn('Add a client', () => clientForm(), 'main', { 'data-key': 'cadd' })), list(here.map(person), 'No clients yet.'), old('Turned off', gone.map(person))),
       part('use', 'What you use', names.length ? names.join(', ') : 'Requests and queue only', box2(facts([['Calendar', use('calendar') ? 'On' : 'Off'], ['Costs', costs ? 'On' : 'Off'], ['Invoices', money2 ? 'On' : 'Off'], ['Feedback', use('feedback') ? 'On' : 'Off']]), h('p', { class: 'hint' }, 'Turning one off hides it. Nothing is deleted.'), row(btn('Edit', useForm, '', { 'data-key': 'use', 'aria-label': 'Edit, What you use' })))),
@@ -1871,14 +1877,26 @@
     const id = p ? p.id : newId();
     formDialog(p ? 'Edit ' + p.title : 'Add a printer', printerDefs(p), 'Save printer', (v) => ['printer', toPrinter(v, id, p ? p.active : true), 'Printer saved.']);
   }
+  // Google, a code, or both. The address is asked for only when it's needed.
+  const wayDefs = (v) => !data.googleReady ? [] : [
+    { id: 'way', label: 'How do they sign in?', kind: 'select', value: !v.google ? 'code' : v.codeOff ? 'google' : 'both', options: [['code', 'With a code'], ['google', 'With Google'], ['both', 'Either one']] },
+    { id: 'google', label: 'Their Google address', mode: 'email', value: v.google, need: true, when: (x) => x.way !== 'code', hint: 'Only people you list can get in.' }];
+  const wayOut = ({ way, google, ...x }) => (way ? { ...x, google: way === 'code' ? '' : google, codeOff: way === 'google' } : x);
+  function myForm() {
+    const m = data.me;
+    formDialog('Your sign-in', [
+      { id: 'google', label: 'Your Google address', mode: 'email', value: m.google },
+      ...(m.googleUsed ? [{ id: 'pin', label: 'My PIN works too', kind: 'check', value: !m.codeOff, hint: 'If you turn it off, sign in with Google from then on.' }] : []),
+    ], 'Save', (x) => ['myGoogle', { google: x.google, codeOff: m.googleUsed ? !x.pin : false }, 'Saved.'], null, m.googleUsed ? 'You’ve signed in with Google, so you can turn your PIN off if you like.' : 'Your PIN stays on until you’ve signed in with Google once.');
+  }
   function clientForm(c) {
     const v = c || {};
     formDialog(c ? 'Edit ' + c.name : 'Add a client', [
-      ...(c ? [] : [{ id: 'name', label: 'Name', need: true, hint: 'A first name or nickname is fine. It can’t be changed later.' }]),
+      ...(c ? [] : [{ id: 'name', label: 'Name', need: true, hint: 'A first name or nickname is fine. It can’t be changed later.' }]), ...wayDefs(v),
       { id: 'email', label: 'Email (optional)', mode: 'email', value: v.email, more: !c }, { id: 'phone', label: 'Phone (optional)', mode: 'tel', value: v.phone, more: !c }, ...(use('invoices') ? [{ id: 'billingName', label: 'Name for invoices (optional)', value: v.billingName, more: true },
       { id: 'address', label: 'Billing address (optional)', kind: 'area', value: v.address, more: true }, { id: 'waiveMarkup', label: 'Waive markup for this client', kind: 'check', value: v.waiveMarkup, more: true },
       { id: 'taxExempt', label: 'Tax exempt', kind: 'check', value: v.taxExempt, more: true }, { id: 'taxPct', label: 'Sales tax rate at their address (%), optional', kind: 'number', most: 20, value: v.taxPct, more: true }] : []),
-    ], c ? 'Save client' : 'Add client', (x) => ['client', c ? { ...c, ...x, name: c.name, active: c.active } : { ...x, isNew: true }, 'Client saved.'], showCode);
+    ], c ? 'Save client' : 'Add client', (x) => ['client', c ? { ...c, ...wayOut(x), name: c.name, active: c.active } : { ...wayOut(x), isNew: true }, 'Client saved.'], showCode);
   }
   function codeDialog(c) {
     const go = btn('Make a new code', async () => { const out = await actIn(d, go, 'client', { ...c, newCode: true }, 'New code made.'); if (out) showCode(out); }, 'main');
@@ -1931,7 +1949,7 @@
   }
   // The icon is easy to tap by accident, so this asks first
   function signOutDialog() {
-    const d = dialog('Sign out?', h('p', {}, 'You’ll need your ' + (data.me.role === 'Admin' ? 'PIN' : 'code') + ' to sign in again.' + (draft && (draft.link || draft.note) ? ' The print you started adding will be cleared.' : '')),
+    const d = dialog('Sign out?', h('p', {}, (data.me.googleUsed && data.me.codeOff ? 'You’ll need Google to sign in again.' : 'You’ll need Google or your ' + (data.me.role === 'Admin' ? 'PIN' : 'code') + ' to sign in again.') + (draft && (draft.link || draft.note) ? ' The print you started adding will be cleared.' : '')),
       h('div', { class: 'row' }, btn('Stay signed in', () => d.close(), 'main'), btn('Sign out', () => { saveDraft(null); signOut(); })));
   }
 
@@ -2090,7 +2108,7 @@
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
     adminnotes: ['Feedback', ['The speech bubble at the top opens this. A yellow dot means a client wrote something new.', 'Tap 1 to 5 stars, or note your own ideas, problems and questions about the app. Clients never see those.', 'Everything you and your clients write is listed below it. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, clients can still send stars and ideas about the app, but there are no replies here.']],
     feedback: ['Feedback', ['Give the app 1 to 5 stars, suggest a change, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
-    signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
+    signin: ['Signing in', ['Tap Sign in with Google and choose your own account. It works once the person who runs the printers has added your Google address.', 'If Google says a parent needs to approve, ask yours. That happens with accounts a parent manages.', 'To use a code instead, choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
@@ -2100,11 +2118,11 @@
     finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
-    settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
+    settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'Each client signs in with Google, a code, or either one. Choose under Clients, Edit. Only people you list can get in.', 'Your sign-in has your own Google address. Your PIN stays on until Google has worked once.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
     look: ['Appearance', ['Pick a color theme, including Fantastic, and whether the app is light, dark or matches your phone.', 'There are four text sizes, and a high contrast choice.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
-    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The speaker button beside each title reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, and Credits.', 'If you don’t open the app for 30 days, it asks for your code again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
+    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The speaker button beside each title reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, and Credits.', 'If you don’t open the app for 30 days, it asks you to sign in again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
-  const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, message and the app’s version. The copy that leaves this app never has your name.', 'There are no ads or tracking.']];
+  const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'If you sign in with Google, the app uses only your email address, to check that you’re on the list. It can’t see your mail, files or contacts.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, message and the app’s version. The copy that leaves this app never has your name.', 'There are no ads or tracking.']];
   function helpSheet() {
     const admin = data && data.me.role === 'Admin', key = tab === 'feedback' && admin ? 'adminnotes' : tab;
     const pages = !data ? ['signin'] : [...tabs().map(([k]) => k), ...(admin ? ['quick', 'settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'], here = pages.includes(key) ? key : pages[0];
@@ -2264,6 +2282,7 @@
 
   /* ---------- What the shared parts in kit.js need to know ---------- */
   Object.assign(Kit.ICONS, SVG, { star: Kit.ICONS.star, more: Kit.ICONS.more });
+  Kit.ACTIONS['go-settings'] = () => { Kit.close(); openTab('settings'); };
   APP.redraw = () => { if (data && !formOpen()) show(); };
   APP.careful = () => 'Leave out names and prices.';
   // Never updates in the middle of a save, and warns once if something typed would be lost.

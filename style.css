@@ -395,3 +395,7 @@ fieldset:has(.modes) { margin-top: 1.5rem; }
 }
 
 @keyframes spin { to { transform: rotate(1turn); } }
+
+/* Sign in with Google */
+.gbtn { min-height: 44px; display: grid; justify-items: center; color-scheme: light; text-align: center; }
+.or { display: flex; align-items: center; gap: .8rem; margin: .9rem 0; color: var(--soft); } .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

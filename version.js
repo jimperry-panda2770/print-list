@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '11.3.0',
+  version: '12.0.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -14,9 +14,16 @@ self.APP = {
   thanks: 'With thanks to MakerWorld and the designers who share their models there. Print List isn\u2019t connected to MakerWorld or Bambu Lab.',
   // Things an update needs the admin to do. The admin sees them when the app opens. Add a url and a name for its button (open) if there's a page to go to.
   tasks: [
+    { id: 'google-12', title: 'Set up Google sign-in', go: 'go-settings', open: 'Open Settings', steps: ['Open Your sign-in, tap Edit and add your Google address. Then sign out, and sign in with Google once.', 'Open Clients, tap Edit on each person, and choose Google, a code, or either one.', 'After Google has worked for you, you can turn your PIN off in the same place.'] },
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.0.0', date: 'December 26, 2026', main: 'Sign in with Google.', items: [
+      'You can sign in with Google once your address has been added. Codes still work.'
+    ], admin: [
+      'Add your own Google address in Settings, under Your sign-in. Your PIN stays on until Google has worked once.',
+      'For each client, choose Google, a code, or either one. Only people you list can get in.'
+    ] },
     { version: '11.3.0', date: 'December 26, 2026', main: 'Star ratings, searchable Help and read aloud.', items: [
       'Give the app 1 to 5 stars, with or without a message, from the speech bubble at the top.',
       'Help has a search box that looks through past updates too, and shows the version at the top.',
