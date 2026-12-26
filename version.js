@@ -5,19 +5,22 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.0.1',
+  version: '12.0.2',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists our public apps. Credits links to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
-  thanks: 'With thanks to MakerWorld and the designers who share their models there. Print List isn\u2019t connected to MakerWorld or Bambu Lab.',
+  thanks: 'With thanks to MakerWorld and the designers who share their models there. Print List isn\u2019t connected to MakerWorld or Bambu Lab. Read aloud icon by Microsoft, from Fluent System Icons.',
   // Things an update needs the admin to do. The admin sees them when the app opens. Add a url and a name for its button (open) if there's a page to go to.
   tasks: [
     { id: 'google-12', title: 'Set up Google sign-in', go: 'go-settings', open: 'Open Settings', steps: ['Open Your sign-in, tap Edit and add your Google address. Then sign out, and sign in with Google once.', 'Open Clients, tap Edit on each person, and choose Google, a code, or either one.', 'After Google has worked for you, you can turn your PIN off in the same place.'] },
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.0.2', date: 'December 26, 2026', main: 'A clearer read aloud button.', items: [
+      'The read aloud button is now a letter A with sound waves, so it doesn\u2019t look like a volume switch.'
+    ] },
     { version: '12.0.1', date: 'December 26, 2026', main: 'Google\u2019s logo shows on its sign-in button.', items: [
       'The Google sign-in button now shows its colored logo.'
     ] },
