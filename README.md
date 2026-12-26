@@ -1,9 +1,30 @@
-# Print List setup
+# Print List
 
-Do this once, on a computer. Unzip the folder first.
+A small app for family and friends to ask for 3D prints from MakerWorld, and for the person with the printers to keep up with them. It installs on a phone, and the list lives in a private Google Sheet.
 
-- `google/Code.gs` goes into a Google Sheet.
-- Everything inside `website` goes to GitHub.
+**For clients**
+- Share a MakerWorld model, then pick a quantity and color
+- Follow each request from review to printed
+- Send feedback about the app
+
+**For the admin**
+- Approve requests, queue them on a printer, and schedule around quiet time
+- See everything on a calendar, and search by name or number
+- Track costs, licenses, invoices and packing slips
+- Turn off the parts you don't use
+
+**For everyone**
+- Help on every screen, a quick walkthrough, and install steps for Android, iPhone and computers
+- A message that says what's new before each update
+
+The version number and update notes are in `version.js`.
+
+# First-time setup
+
+Do this once, on a computer. The Google script, `Code.gs`, is kept out of this repository. You need your own copy of it.
+
+- `Code.gs` goes into a Google Sheet.
+- The files in this repository are the website.
 
 ## Part 1: The Google Sheet
 
@@ -32,52 +53,35 @@ Rules for the People tab:
 
 ## Part 3: The website
 
-1. Open `website/config.js` in a text editor. Paste the URL between the quotes and save.
+1. Open `config.js` in a text editor. Paste the URL between the quotes and save.
 2. On GitHub, make a new public repository called `print-list`.
-3. Choose **uploading an existing file** and drag in every file from inside the `website` folder. Leave out `Code.gs` and never upload your codes.
+3. Choose **uploading an existing file** and drag in every website file. Leave out `Code.gs`, and never upload your codes.
 4. Go to **Settings > Pages**. Set the branch to **main** and the folder to **/ (root)**, then save.
 5. After a minute or two, your app is at `https://YOUR-NAME.github.io/print-list/`
 
 ## Part 4: Each phone or tablet
 
-1. Open the app's address in Chrome.
-2. Open the Chrome menu, choose **Add to Home screen**, then **Install**.
-3. Open Print List and sign in.
-4. On a MakerWorld model, tap **Share** and pick **Print List**. If it isn't listed, tap **More**. It can take a minute to appear after installing.
+Open the app's address and tap **Put it on your phone**. It has steps for Android, iPhone or iPad, and computers.
 
-Copying the link and tapping **Paste link** in the app also works.
+- **Android:** once it's installed, tap **Share** on a MakerWorld model and pick **Print List**. If it isn't listed, tap **More**. It can take a minute to appear.
+- **iPhone or iPad:** Apple doesn't let web apps appear in the Share menu. Copy the link, then tap **Paste link** in the app.
 
-## Updating to version 10
+# Publishing an update
 
-This version needs the new Google script. Do the script first:
+1. If the update has a new `Code.gs`, do that first. In the Google Sheet, choose **Extensions > Apps Script**, paste in the new code and save. Then choose **Deploy > Manage deployments**, tap the pencil, set Version to **New version**, and **Deploy**. The address stays the same.
+2. In `version.js`, raise the version number and add a note at the top of the list. Put anything about costs or invoices under `admin`, so clients don't see it.
+3. Upload every changed file **together with `version.js`** in one commit to `main`. Leave `config.js` alone, since it holds your address.
+4. People see "An update is ready" with your notes. It installs when they tap **Update now**, or the next time they fully close and reopen the app.
 
-1. In the Google Sheet, choose **Extensions > Apps Script** and open `Code.gs`.
-2. Select everything, paste in the new `Code.gs`, and save.
-3. Choose **Deploy > Manage deployments**, tap the pencil, set Version to **New version**, then **Deploy**. The address stays the same.
-4. In your `print-list` repository, choose **Add file > Upload files**. Upload `app.js`, `style.css`, `sw.js` and `README.md`, then commit.
+If `version.js` isn't changed, phones keep the old copy.
 
-Leave `config.js` alone, since it holds your address. Until both parts are done, the app says it is out of date.
+| Kind of change | Example |
+|---|---|
+| New script needed, or a big change | 10.1.0 to 11.0.0 |
+| New feature | 10.1.0 to 10.2.0 |
+| Fix | 10.1.0 to 10.1.1 |
 
-The Sheet adds a **Feedback** tab by itself the first time someone opens the app. It also adds a column for print time to the Requests tab. Nothing already there changes.
-
-New in version 10:
-
-- **Quick list**, at the top of Approved, shows every approved print by number. Tap a printer, then tap **Printed** when it's done.
-- **Search** finds any request by name, number or MakerWorld link, and shows where it is now. Clients can search their own on My requests.
-- Cards in Review and Approved show **Printed before** when the same model was already printed.
-- **Approve all** on the Review screen lists what’s waiting, so you can untick any you’re not ready for.
-- **Fix name** and **Change** have the print time for one copy. It fills in the estimate when you queue.
-- Clients have a **Feedback** button for ideas, problems and questions about the app.
-- New feedback shows at the top of **Review**. You can reply, or mark it Planned, Done or Not now.
-- All of it is kept in **Settings > Feedback**. **Settings > What you use** can turn it off.
-
-New in version 9:
-
-- Tick the other printers a print would work on. The Queue screen then suggests moves that start it sooner. Nothing moves by itself.
-- Each printer has a limit for copies in one print (10 to start), and larger orders split into batches.
-- **Settings** sections open like drop-downs, and longer forms keep extras under **More options**.
-- **Settings > What you use** hides the calendar, costs or invoices if you don't need them.
-- **Quiet time**, starting as 9:00 PM to 7:00 AM with 30 minutes to spare, and **What fits next** on the Queue screen.
+# Using it
 
 ## Everyday changes
 
@@ -88,7 +92,6 @@ New in version 9:
 | Sign everyone out | In the Sheet, choose **Print List > Sign everyone out**. |
 | Hide a color you're out of | Untick Available in the Colors tab. |
 | Add a color | Add a row in Colors with a name, a code like `#00aabb`, and a tick. |
-| Update `Code.gs` later | Paste the new code, then **Deploy > Manage deployments > Edit > New version**. This keeps the same URL. |
 
 ## What is and isn't private
 
@@ -103,4 +106,15 @@ New in version 9:
 - **The People, Colors and Requests tabs are missing**: choose **Print List > Set up tabs** in the Sheet.
 - **"Setup is not finished"**: check the URL in `config.js`.
 - **"The list did not answer"**: check that **Who has access** is **Anyone**.
+- **An update doesn't show up**: open **Help > What's new > Check for updates**. GitHub can take about 10 minutes to publish.
 - **Print List isn't in the Share menu**: remove the app, then install it again from Chrome.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html`, `style.css`, `app.js` | The app |
+| `version.js` | Version number and what's-new notes |
+| `config.js` | Your Google web app address |
+| `sw.js` | Opening without a signal, and updates |
+| `manifest.webmanifest`, `icon-*.png` | Home screen name and icons |

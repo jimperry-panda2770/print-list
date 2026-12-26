@@ -1,0 +1,35 @@
+// The ONE file to change for every update: raise "version" and add a note at the TOP of the list.
+// People see the newest notes when an update is ready, and the whole list under Help.
+// "items" are for everyone. "admin" is shown only to the admin, so clients aren't told about costs or invoices.
+// This file is public: never put names, codes or prices in it.
+self.APP = {
+  id: 'printlist',
+  version: '10.1.0',
+  notes: [
+    { version: '10.1.0', date: 'December 25, 2026', items: [
+      'Updates now tell you what’s new before you install them. Choose Update now or Later.',
+      'Help has a What’s new list, so you can look back at earlier changes.',
+      'Put it on your phone: step-by-step install help for Android, iPhone, iPad and computers.'
+    ], admin: [
+      'The version number and update notes now live in one file, version.js.'
+    ] },
+    { version: '10.0.0', date: 'December 25, 2026', items: [
+      'Feedback: send an idea, a problem or a question about the app, and see the reply.',
+      'Search your own requests by name or number on My requests.'
+    ], admin: [
+      'Quick list shows every approved print by number, with one tap to pick a printer or mark it printed.',
+      'Search finds any request by name, number or MakerWorld link.',
+      'Printed before shows when a model was already printed.',
+      'Approve all on the Review screen.',
+      'Fix name and Change have the print time for one copy.'
+    ] },
+    { version: '9.0.0', date: 'December 24, 2026', items: [
+      'Fixes and smaller improvements.'
+    ], admin: [
+      'Suggestions for moving a print to another printer that could start it sooner.',
+      'A copy limit for each printer, with larger orders split into batches.',
+      'Quiet time, and What fits next on the Queue screen.',
+      'Settings sections open like drop-downs, and What you use hides parts you don’t need.'
+    ] }
+  ]
+};

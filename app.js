@@ -1,6 +1,8 @@
 'use strict';
 (() => {
-  const VERSION = 10; // keep in step with CACHE in sw.js
+  // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
+  // const VERSION = 11;
+  const APP = self.APP || { version: '10.1.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -120,7 +122,7 @@
     return out;
   }
   function take(out) {
-    if (out.version > 7) throw Object.assign(new Error('This page is out of date. Close the app and open it again.'), { code: 'old' });
+    if (out.version > 7) { checkUpdate(); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
     if (out.version !== 7) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
     data = { me: out.me, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
@@ -219,7 +221,7 @@
       h('fieldset', {}, h('legend', {}, 'Who is this?'), h('div', { class: 'choices' }, pick('Client', 'Client', true), pick('Admin', 'Admin', false))),
       h('div', { class: 'field' }, codeLabel, h('div', { class: 'row' }, code, see), err),
       h('label', { class: 'check' }, keep, 'Keep me signed in on this device'),
-      h('div', { class: 'row' }, go, btn('Help', () => helpDialog('signin'), '', { 'data-key': 'help' })));
+      h('div', { class: 'row' }, go, btn('Help', () => helpDialog('signin'), '', { 'data-key': 'help' }), installed() ? null : btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })));
     screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, form).focus();
   }
 
@@ -514,7 +516,7 @@
     return screen('Feedback', h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       if (!checkAll([words])) return;
-      const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: String(VERSION) });
+      const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
       if (out) { note = null; show(true); say('Feedback sent. Thank you.'); }
     } }, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, h('div', {}, go)),
       h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.'));
@@ -1901,7 +1903,7 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    app: ['Using the app', ['Install it from Chrome: open the menu, then Add to Home screen.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'A bar at the top tells you when there’s a new version.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
+    app: ['Using the app', ['Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
   function helpDialog(k) {
@@ -1912,9 +1914,11 @@
   }
   function helpScreen() {
     const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : use('feedback') ? ['feedback'] : []), 'app'];
-    return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null),
+    return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null,
+      btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })),
       ...pages.map((k) => h('section', {}, h('h2', { class: 'group' }, HELP[k][0]), tips(k))),
-      h('p', { class: 'hint gap' }, 'You have version ' + VERSION + '.'), btn('Check for updates', () => checkUpdate(true), '', { 'data-key': 'upd' }));
+      h('section', {}, h('h2', { class: 'group' }, 'Version'), h('p', {}, 'You have version ' + APP.version + '.'),
+        h('div', { class: 'row' }, btn('What’s new', () => news(ready ? 'ready' : 'all'), '', { 'data-key': 'news' }))));
   }
 
   /* ---------- Quick walkthrough ---------- */
@@ -2014,21 +2018,116 @@
   }
   const invite = (code) => 'Print List: ' + location.origin + location.pathname + '\nYour code: ' + code;
 
-  /* ---------- Updates ---------- */
-  async function checkUpdate(asked) {
-    try {
-      const res = await fetch('app.js', { cache: 'no-cache' }), m = /const VERSION = (\d+);/.exec(await res.text());
-      if (!res.ok || !m) throw new Error();
-      if (Number(m[1]) !== VERSION) updateBar(); else if (asked) say('You have the latest version.');
-    } catch { if (asked) say('Could not check. Connect to the internet, then try again.'); }
+  /* ---------- Put it on your phone ---------- */
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let installNow = null; // Chrome's own install question, when it offers one
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installNow = e; });
+  const DEVICES = {
+    Android: ['Open this page in Chrome.', 'Tap the three dots at the top right.', 'Tap Add to Home screen, then Install.', 'Open Print List from its new icon.', 'In MakerWorld, tap Share and pick Print List. If you don’t see it, tap More. It can take a minute to show up.'],
+    'iPhone or iPad': ['Open this page in Safari.', 'Tap the Share button, the square with an arrow.', 'Scroll down and tap Add to Home Screen, then Add.', 'Open Print List from its new icon and sign in again.', 'iPhones can’t share straight to Print List. In MakerWorld, copy the link, then tap Paste link on the Add screen.'],
+    Computer: ['Open this page in Chrome or Edge.', 'Click the install icon at the right end of the address bar.', 'Click Install.'],
+  };
+  function installDialog() {
+    const ua = navigator.userAgent;
+    const mine = /android/i.test(ua) ? 'Android' : /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPhone or iPad' : 'Computer';
+    const list = h('ol', { class: 'tips' }), told = h('p', { class: 'hint', role: 'status' });
+    const now = btn('Install now', async () => {
+      const ask = installNow; installNow = null; now.hidden = true;
+      if (!ask) return;
+      try { await ask.prompt(); const { outcome } = await ask.userChoice; told.textContent = outcome === 'accepted' ? 'Installing. Look for the Print List icon in a moment.' : 'Not installed. You can use the steps below any time.'; }
+      catch { told.textContent = 'That didn’t work. Use the steps below instead.'; }
+    }, 'main');
+    const pick = (k) => { list.replaceChildren(...DEVICES[k].map((t) => h('li', {}, t))); now.hidden = !installNow || k !== mine; };
+    const d = dialog('Put it on your phone', h('p', {}, installed() ? 'Print List is already installed here. These steps are for your other devices.' : 'It opens like any other app, from its own icon.'), now, told,
+      h('fieldset', {}, h('legend', {}, 'Your device'), h('div', { class: 'choices' }, Object.keys(DEVICES).map((k) => {
+        const i = h('input', { type: 'radio', name: 'device', value: k, onchange: () => pick(k) }); i.checked = k === mine;
+        return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, k));
+      }))), list, h('div', { class: 'row' }, btn('Close', () => d.close(), 'main')));
+    pick(mine);
   }
+
+  /* ---------- Updates and What's new ---------- */
+  // A new version downloads quietly, then waits until the person says yes.
+  let reg = null, ready = null, going = false, touched = false;
+  for (const kind of ['pointerdown', 'keydown']) window.addEventListener(kind, () => { touched = true; }, { capture: true, once: true });
   const updateRoom = h('div', { role: 'status', class: 'update-room' });
   document.body.insertBefore(updateRoom, document.querySelector('.top'));
-  function updateBar() {
-    if (!updateRoom.firstChild) updateRoom.append(h('div', { class: 'update' }, h('span', {}, 'A new version is ready.'), btn('Update now', () => location.reload(), 'main')));
+
+  // Every version after the one named, or just the newest if that one isn't listed
+  const since = (app, seen) => { const n = app.notes.findIndex((x) => x.version === seen); return app.notes.slice(0, n < 0 ? 1 : Math.max(1, n)); };
+  // kind: 'ready' an update is waiting, 'done' just updated, 'all' opened from Help
+  function news(kind) {
+    const app = kind === 'ready' ? ready.app : APP, admin = data && data.me.role === 'Admin';
+    const list = kind === 'all' ? app.notes : since(app, kind === 'ready' ? APP.version : box.get(localStorage, 'ver'));
+    const unsent = kind === 'ready' && (draftInvoice || (note && note.message));
+    const told = h('p', { class: 'hint', role: 'status' });
+    const buttons = kind === 'ready' ? [btn('Update now', (e) => {
+      if (going) return;
+      if (busy) { told.textContent = 'Still saving. Try again in a moment.'; return; }
+      going = true; e.currentTarget.textContent = 'Updating…'; e.currentTarget.setAttribute('aria-disabled', 'true'); ready.worker.postMessage('update');
+      setTimeout(() => location.reload(), 6000); // in case the phone never says it switched
+    }, 'main'), btn('Later', () => d.close())]
+      : [btn(kind === 'done' ? 'Got it' : 'Close', () => d.close(), 'main'), kind === 'all' ? btn('Check for updates', () => checkUpdate(told)) : null];
+    const d = dialog(kind === 'ready' ? 'An update is ready' : 'What’s new',
+      h('p', {}, kind === 'ready' ? 'Your requests and sign-in stay just as they are.' : 'You have version ' + APP.version + '.'),
+      unsent ? h('p', { class: 'warn' }, 'Finish what you’re typing first. It isn’t saved yet.') : null,
+      ...list.map((n) => h('section', {}, h('h3', { class: 'group' }, 'Version ' + n.version + ', ' + n.date), h('ul', { class: 'tips' }, [...n.items, ...(admin && n.admin ? n.admin : [])].map((t) => h('li', {}, t))))),
+      told, h('div', { class: 'row' }, buttons));
+    d.classList.add('news');
+    // Start reading at the top, even when the list is longer than the screen
+    const top = d.querySelector('h2'); top.tabIndex = -1; top.focus(); d.scrollTop = 0;
+    if (kind === 'done') box.set(localStorage, 'ver', APP.version);
   }
-  // Opens once for each person on each device, but never on top of a link that was just shared.
-  function welcome() { if (data && !draft && !document.querySelector('dialog[open]') && !box.get(localStorage, tourKey())) tour(0); }
+  function updateBar() {
+    if (updateRoom.firstChild) return;
+    updateRoom.append(h('div', { class: 'update' }, h('span', {}, 'An update is ready.'), btn('See what’s new', () => { if (!document.querySelector('dialog[open]')) news('ready'); }, 'main', { 'data-key': 'upbar' })));
+  }
+  async function found(worker) {
+    const app = await new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); worker.postMessage('about', [c.port2]); });
+    if (app.version === APP.version) { worker.postMessage('update'); return; } // same version, so there is nothing to announce
+    ready = { worker, app };
+    updateBar();
+    // Opens by itself only when nothing has been touched yet. Otherwise the bar at the top waits.
+    if (!touched && !draft && !document.querySelector('dialog[open]')) news('ready');
+  }
+  async function checkUpdate(told) {
+    const tell = (t) => { if (told) told.textContent = t; };
+    if (ready) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); setTimeout(() => news('ready'), 0); return; }
+    tell('Checking…');
+    try { if (!reg) throw new Error(); await reg.update(); tell(reg.installing || reg.waiting ? 'Found an update. It’s downloading now, and a bar will show at the top.' : 'You have the latest version.'); }
+    catch { tell('Could not check. Connect to the internet, then try again.'); }
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (going) location.reload(); });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+      reg = r;
+      let watching = null;
+      // Follows a download to its end, whether it starts later or was already under way
+      const watch = (w) => {
+        if (!w || w === watching) return;
+        watching = w;
+        const look = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { w.removeEventListener('statechange', look); found(w); } };
+        w.addEventListener('statechange', look); look();
+      };
+      watch(r.waiting); watch(r.installing);
+      r.addEventListener('updatefound', () => watch(r.installing));
+      let last = Date.now();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600000) { last = Date.now(); r.update().catch(() => {}); } });
+    }).catch(() => { /* works without it */ });
+  }
+  // Devices that used version 10 have a walkthrough or sign-in saved, but no version number
+  if (!box.get(localStorage, 'ver')) {
+    let used = false;
+    try { used = Object.keys(localStorage).some((k) => /^printlist\.(tour\.|token$)/.test(k)); } catch { /* storage is off */ }
+    box.set(localStorage, 'ver', used ? '10.0.0' : APP.version);
+  }
+
+  // The walkthrough opens once for each person on each device. After an update, What's new opens once instead.
+  // Neither opens on top of a link that was just shared.
+  function welcome() {
+    if (!data || draft || document.querySelector('dialog[open]')) return;
+    if (!box.get(localStorage, tourKey())) { box.set(localStorage, 'ver', APP.version); tour(0); } else if (box.get(localStorage, 'ver') !== APP.version) news('done');
+  }
 
   /* ---------- Start ---------- */
   async function start() {
@@ -2046,8 +2145,6 @@
     }
   }
   setInterval(() => { if (data && document.visibilityState === 'visible') refresh(true); }, 45000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; checkUpdate(); if (data) refresh(true); });
-  setTimeout(() => checkUpdate(), 4000);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { /* works without it */ });
+  document.addEventListener('visibilitychange', () => { if (data && document.visibilityState === 'visible') refresh(true); });
   start();
 })();
