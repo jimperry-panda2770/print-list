@@ -202,6 +202,8 @@ fieldset.sub-box > .btn { margin-top: .75rem; }
 .prints li { padding-inline: .5rem; }
 .paper tbody tr:nth-child(even) { background: #f0f3f7; }
 .scroll { overflow-x: auto; position: relative; }
+.stops { border: 2px solid var(--q); margin-bottom: 1rem; }
+.stops h2 { margin-bottom: .5rem; }
 .news h3.group { margin: 1rem 0 .25rem; }
 .news .row { margin-top: 1rem; }
 .update-room { position: sticky; top: 0; z-index: 6; }

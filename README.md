@@ -4,7 +4,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 
 **For clients**
 - Share a MakerWorld model, then pick a quantity and color
-- Follow each request from review to printed
+- Follow each request from review to printed, or cancel it before it starts printing
 - Send feedback about the app
 
 **For the admin**
@@ -110,6 +110,10 @@ If `version.js` isn't changed, phones keep the old copy.
 - **"The list did not answer"**: check that **Who has access** is **Anyone**.
 - **An update doesn't show up**: open **Help > What's new > Check for updates**. GitHub can take about 10 minutes to publish.
 - **Print List isn't in the Share menu**: remove the app, then install it again from Chrome.
+
+## Google script changes
+
+Version 10.3.0 needs a script with `stop_` in it, which handles canceling. With an older script, the Cancel buttons for approved and queued prints don't show.
 
 ## Files
 

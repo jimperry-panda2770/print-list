@@ -4,8 +4,16 @@
 // This file is public: never put names, codes or prices in it.
 self.APP = {
   id: 'printlist',
-  version: '10.2.0',
+  version: '10.3.0',
   notes: [
+    { version: '10.3.0', date: 'December 25, 2026', items: [
+      'You can cancel a request after it’s approved or queued, until it starts printing.',
+      'Canceled requests stay on your list, marked Canceled, with the reason if there is one.'
+    ], admin: [
+      'Cancel is on every Approved and Queue card. Only copies that aren’t printed yet are canceled.',
+      'When a client cancels something, a note shows at the top of Review, Approved and Queue until you dismiss it.',
+      'Back to review in Finished brings back a canceled request.'
+    ] },
     { version: '10.2.0', date: 'December 25, 2026', items: [
       'A clear “Saving” message shows while something saves, and the screen waits until it’s done.',
       'A green message confirms what was saved.',

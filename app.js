@@ -2,7 +2,7 @@
 (() => {
   // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
   // const VERSION = 11;
-  const APP = self.APP || { version: '10.2.0', notes: [] };
+  const APP = self.APP || { version: '10.3.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -159,7 +159,7 @@
     if (out.version > 7) { checkUpdate(); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
     if (out.version !== 7) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
-    data = { me: out.me, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
+    data = { me: out.me, canStop: out.canStop === true, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
       colors: out.colors.slice().sort((a, b) => first(a) - first(b)) };
     lastJson = JSON.stringify(data);
@@ -356,7 +356,7 @@
         ? (a, b) => b.updated.localeCompare(a.updated) : tab === 'mine'
           ? (a, b) => b.added.localeCompare(a.added) : (a, b) => a.added.localeCompare(b.added));
       const admin = data.me.role === 'Admin', by = { ...(admin ? { client: (i) => i.person } : {}), ...(tab === 'mine' || tab === 'finished' ? { status: (i) => overall(i).textContent } : {}), date: (i) => localDay(tab === 'finished' ? i.updated : i.added) };
-      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? h('div', { class: 'row bottom-gap' }, btn('Quick list (' + quickRows().length + ')', () => { tab = 'quick'; show(true); }, 'main', { 'data-key': 'toquick' })) : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? h('div', { class: 'row bottom-gap' }, btn('Approve all (' + list.length + ')', () => approveDialog(list), 'main', { 'data-key': 'approveall' })) : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
+      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? h('div', { class: 'row bottom-gap' }, btn('Quick list (' + quickRows().length + ')', () => { tab = 'quick'; show(true); }, 'main', { 'data-key': 'toquick' })) : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? h('div', { class: 'row bottom-gap' }, btn('Approve all (' + list.length + ')', () => approveDialog(list), 'main', { 'data-key': 'approveall' })) : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
       withRefresh(h1);
     }
     const back = !moveFocus && was && document.querySelector('[data-key="' + CSS.escape(was) + '"]');
@@ -599,11 +599,13 @@
   const badge = (status, text) => h('span', { class: 'badge ' + status }, SVG[status] ? icon(status) : null, text || status);
   const NAMES = { Failed: 'Print failed' };
   const word = (s) => (data.me.role !== 'Admin' && { Printing: 'It’s printing', Printed: 'It’s printed' }[s]) || NAMES[s];
+  // The Google script starts the note this way when something was canceled
+  const canceled = (i) => /^Canceled\b/.test(i.parentNote || '');
   // One word for the whole request: whatever is furthest along right now.
   function overall(i) {
     const parent = data.me.role === 'Admin';
     if (i.status === 'Requested') return badge('Plain', parent ? 'To review' : 'Waiting for review');
-    if (i.status === 'Declined') return badge('Plain', parent ? 'Declined' : 'Not this time');
+    if (i.status === 'Declined') return badge('Plain', canceled(i) ? 'Canceled' : parent ? 'Declined' : 'Not this time');
     if (i.status === 'Done') return badge('Printed', word('Printed'));
     if (parent) return badge('Plain', 'Approved');
     for (const s of ['Printing', 'Scheduled', 'Queued']) if (count(i, s)) return badge(s, word(s));
@@ -644,7 +646,7 @@
     fact('Quantity', String(i.quantity));
     fact('Color', paint(h('span', { class: 'dot', 'aria-hidden': 'true' }), i.color), i.color);
     if (i.note) fact('Note', i.note);
-    if (i.parentNote) fact(parent ? 'Your reply' : 'Reply', i.parentNote);
+    if (i.parentNote) fact(canceled(i) ? 'Update' : parent ? 'Your reply' : 'Reply', i.parentNote);
     fact('Print number', h('span', { class: 'num' }, i.number));
     if (parent) {
       if (use('calendar') && (i.status === 'Requested' || (i.status === 'Approved' && left(i)))) fact('Print time', i.one ? 'About ' + lasts(i.one) + (i.quantity > 1 ? ' for one copy' : '') : 'Not set');
@@ -668,13 +670,15 @@
       actions.push(btn('Approve', set('Approved', i.name + ' is approved.'), 'main', { ...named('Approve'), ...key('approve') }),
         preview(i.link, i.name), fixButton(i), change, licenseButton(i), btn('No thanks', () => declineDialog(i), '', { ...named('No thanks'), ...key('decline') }));
     } else if (parent && i.status === 'Approved') {
-      actions.push(btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), preview(i.link, i.name), fixButton(i), change, licenseButton(i), committed(i) ? null : review);
+      actions.push(btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), preview(i.link, i.name), fixButton(i), change, licenseButton(i), committed(i) ? null : review, stopButton(i, left(i), () => stopDialog(i, { copies: left(i), prints: [], loose: true }), 'ap-' + i.id));
     } else if (parent) {
       actions.push(i.status === 'Done'
         ? btn('Print again', (e) => act(e.currentTarget, 'again', { id: i.id, newId: newId() }, i.name + ' is approved again.'), '', { ...named('Print again'), ...key('again') }) : review,
       preview(i.link, i.name), fixButton(i), licenseButton(i), btn('Delete', () => removeDialog(i), 'danger', { ...named('Delete'), ...key('delete') }));
     } else {
       actions.push(preview(i.link, i.name), fixButton(i));
+      const open = i.status === 'Approved' ? count(i, 'Queued', 'Scheduled') + left(i) : 0;
+      actions.push(stopButton(i, open, () => stopDialog(i, { copies: open }), 'cl-' + i.id, 'Cancel request'));
       if (i.status === 'Requested') actions.push(change, btn('Cancel request', () => removeDialog(i), 'danger', { ...named('Cancel request'), ...key('delete') }));
     }
     const lines = parent && i.status === 'Approved' ? i.prints.filter((p) => p.status === 'Failed') : i.prints;
@@ -912,7 +916,7 @@
   function queueScreen() {
     const all = allPrints(), cards = [];
     for (const x of all) if (!cards.some((c) => c.p.group === x.p.group)) cards.push({ i: x.i, p: current(groupOf(x.i, x.p)) });
-    const h1 = screen('Print queue', fitPanel(), ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
+    const h1 = screen('Print queue', stoppedPanel(), fitPanel(), ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
       const list = shown.filter((x) => x.p.status === s).sort((a, b) => (s === 'Scheduled' ? (a.p.when || '9').localeCompare(b.p.when || '9') : 0) || a.p.updated.localeCompare(b.p.updated));
       return list.length ? h('section', { 'aria-labelledby': 'g-' + s }, h('h2', { class: 'group ' + s, id: 'g-' + s }, icon(s), s + ' (' + list.length + ')'),
         h('ul', { class: 'list', role: 'list' }, list.map((x) => printCard(x.i, x.p)))) : null;
@@ -954,6 +958,7 @@
       else main.push(number, start, !use('calendar') ? null : p.status === 'Scheduled' ? b('Change time', 'time', () => scheduleDialog(i, p)) : b('Schedule' + which, 'sched', () => scheduleDialog(i, p)));
       if (open.length > 1) main.push(b('Mark all printed', 'all', (e) => markPrinted(e.currentTarget, i, open)));
       if (printing || !p.printerId) main.push(number);
+      main.push(stopButton(i, open.length, () => stopDialog(i, { copies: open.reduce((n, x) => n + x.copies, 0), prints: ids(open), printer: p.printer, printing: open.some((x) => x.status === 'Printing') }), 'q-' + p.group));
       if (p.printerId) more.push(printer(''));
       more.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')));
     }
@@ -1819,6 +1824,34 @@
       actIn(d, go, 'status', { id: i.id, status: 'Declined', parentNote: why.input.value }, i.name + ' was declined.');
     } }, why.el, h('div', { class: 'row' }, go, btn('Keep it', () => d.close()))));
   }
+  /* ---------- Canceling copies that aren't printed yet ---------- */
+  const stopButton = (i, n, fn, key, text = 'Cancel') => (data.canStop && n ? btn(text, fn, 'danger', { 'aria-label': text + ', ' + i.name, 'data-key': 'stop-' + key }) : null);
+  // what: copies to cancel, and for the admin which prints they are, or loose for copies not on a printer yet
+  function stopDialog(i, what) {
+    const admin = data.me.role === 'Admin', n = what.copies, keep = i.quantity - n, made = count(i, 'Printed'), now = count(i, 'Printing');
+    const others = keep - made - (admin ? 0 : now);
+    const why = field({ id: 'why', label: 'Reason (optional)', max: 90, hint: admin ? i.person + ' will see this.' : 'The person printing will see this.' });
+    why.input.setAttribute('maxlength', '90');
+    const go = h('button', { type: 'submit', class: 'btn danger' }, n === 1 ? 'Cancel this copy' : 'Cancel ' + n + ' copies');
+    const d = dialog('Cancel ' + i.name + '?', h('p', {}, 'This cancels ' + copies(n) + (what.printer ? ' on ' + what.printer : '') + (admin ? ' for ' + i.person : '') + '.'),
+      h('ul', { class: 'tips' }, [made ? copies(made) + ' already printed ' + (made === 1 ? 'stays' : 'stay') + ' as ' + (made === 1 ? 'it is.' : 'they are.') : null,
+        !admin && now ? copies(now) + ' already printing will still be made.' : null, others > 0 ? 'The other ' + copies(others) + ' ' + (others === 1 ? 'stays' : 'stay') + ' on the list.' : null,
+        keep ? null : admin ? 'It moves to Finished, where Back to review can bring it back.' : 'It stays on your list, marked Canceled. You can ask for it again any time.'].filter(Boolean).map((t) => h('li', {}, t))),
+      what.printing ? h('p', { class: 'warn' }, 'It’s printing now. This won’t stop the printer, so stop it in Bambu Handy too.') : null,
+      h('form', { novalidate: true, onsubmit: (e) => {
+        e.preventDefault();
+        actIn(d, go, 'stop', { id: i.id, prints: what.prints, loose: what.loose === true, reason: why.get() }, (keep ? copies(n) + ' of ' + i.name : i.name) + (keep && n > 1 ? ' were canceled.' : ' was canceled.'));
+      } }, why.el, h('div', { class: 'row' }, btn('Keep it', () => d.close()), go)));
+  }
+  // Tells the admin about anything clients canceled in the last two weeks, until it's dismissed on this device
+  function stoppedPanel() {
+    if (data.me.role !== 'Admin') return null;
+    const seen = box.get(localStorage, 'stops') || [], key = (i) => i.id + '|' + i.parentNote + '|' + i.quantity;
+    const list = data.items.filter((i) => canceled(i) && i.parentNote.split(':')[0].endsWith(' by ' + i.person) && Date.now() - Date.parse(i.updated) < 14 * 864e5 && !seen.includes(key(i)));
+    if (!list.length) return null;
+    return h('div', { class: 'card flat stops' }, h('h2', {}, 'Canceled by clients'), h('ul', { class: 'tips' }, list.map((i) => h('li', {}, h('strong', {}, i.name), ': ' + i.parentNote))),
+      h('div', { class: 'row' }, btn('OK, got it', () => { box.set(localStorage, 'stops', [...seen, ...list.map(key)].slice(-200)); show(); }, '', { 'data-key': 'stops' })));
+  }
   function removeDialog(i) {
     const parent = data.me.role === 'Admin';
     const go = btn(parent ? 'Delete' : 'Cancel request', () => actIn(d, go, 'cancel', { id: i.id }, i.name + (parent ? ' was deleted.' : ' was canceled.')), 'danger');
@@ -1946,13 +1979,13 @@
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
     feedback: ['Feedback', ['Use this to suggest a change to the app, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
-    mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap Fix name to give it its real name.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
+    mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap Fix name to give it its real name.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Change lets you fix the quantity, color or name first.', '“Fix name” shows on requests that came in as just a number. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. Older feedback is in Settings.']],
-    approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'Failed copies come back here so you can queue them again.']],
-    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'What fits next shows each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could move here lists prints on another printer that would start sooner on this one. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'More options has printer changes, Preview and moving a print back.']],
+    approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
+    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved under More options.', 'What fits next shows each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could move here lists prints on another printer that would start sooner on this one. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'More options has printer changes, Preview and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
-    finished: ['Finished', ['Printed and declined requests are here.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
+    finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
