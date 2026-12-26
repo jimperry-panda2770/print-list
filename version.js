@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.0.0',
+  version: '12.0.1',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -18,6 +18,9 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.0.1', date: 'December 26, 2026', main: 'Google\u2019s logo shows on its sign-in button.', items: [
+      'The Google sign-in button now shows its colored logo.'
+    ] },
     { version: '12.0.0', date: 'December 26, 2026', main: 'Sign in with Google.', items: [
       'You can sign in with Google once your address has been added. Codes still work.'
     ], admin: [
