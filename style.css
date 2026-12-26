@@ -1,19 +1,33 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light; --top: #23302d;
   --bg: #edf1ef; --card: #ffffff; --ink: #18211f; --soft: #4d5b57; --line: #c3cdc9; --edge: #6f7f7a;
   --band: #e6eefa; --act: #0b5d4e; --act-ink: #ffffff; --focus: #0b3fbf;
   --bad: #a32018; --bad-bg: #fdeceb; --wait: #6b4700; --wait-bg: #fff1cf; --go: #0b5d4e; --go-bg: #dcf1ea; --off: #465450; --off-bg: #e3e9e6;
   --q: #734700; --q-bg: #ffecc2; --s: #5f2c9c; --s-bg: #eee3fb; --p: #0d47a8; --p-bg: #dce9ff; --d: #17612c; --d-bg: #d9f2de; --f: #a32018; --f-bg: #fdeceb;
   --font: ui-rounded, "SF Pro Rounded", "Nunito", "Google Sans", system-ui, "Segoe UI", Roboto, sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121817; --card: #1d2624; --ink: #eef4f1; --soft: #b0bfba; --line: #3a4844; --edge: #8a9b95;
-    --band: #1f2c33; --act: #7fdcc2; --act-ink: #08211b; --focus: #a9c6ff;
-    --bad: #ffb0a8; --bad-bg: #3d1c19; --wait: #ffd98a; --wait-bg: #3a2c0b; --go: #8fe3cb; --go-bg: #12362d; --off: #c3cfcb; --off-bg: #2b3633;
-    --q: #ffd27a; --q-bg: #3d2d08; --s: #d9bcff; --s-bg: #35214f; --p: #a9ccff; --p-bg: #15305c; --d: #94e0a5; --d-bg: #14391e; --f: #ffb0a8; --f-bg: #3d1c19;
-  }
+:root[data-dark] {
+  color-scheme: dark; --top: #101a18;
+
+  --bg: #121817; --card: #1d2624; --ink: #eef4f1; --soft: #b0bfba; --line: #3a4844; --edge: #8a9b95;
+  --band: #1f2c33; --act: #7fdcc2; --act-ink: #08211b; --focus: #a9c6ff;
+  --bad: #ffb0a8; --bad-bg: #3d1c19; --wait: #ffd98a; --wait-bg: #3a2c0b; --go: #8fe3cb; --go-bg: #12362d; --off: #c3cfcb; --off-bg: #2b3633;
+  --q: #ffd27a; --q-bg: #3d2d08; --s: #d9bcff; --s-bg: #35214f; --p: #a9ccff; --p-bg: #15305c; --d: #94e0a5; --d-bg: #14391e; --f: #ffb0a8; --f-bg: #3d1c19;
 }
+
+/* Color themes. Only the app's own colors change: status colors stay the same everywhere so they always mean the same thing. */
+:root[data-look=ocean] { --bg: #e8f2f6; --card: #ffffff; --ink: #06283a; --soft: #40616f; --line: #bfd6df; --edge: #54798a; --band: #e0f1f7; --act: #0b5c86; --act-ink: #ffffff; --go: #0a527a; --go-bg: #cfeaf5; --off: #3f5a66; --off-bg: #dde8ed; --top: #06364f; }
+:root[data-look=ocean][data-dark] { --bg: #051d29; --card: #0a2c3d; --ink: #e8f6fb; --soft: #b0cfda; --line: #2c5a70; --edge: #7fa8b9; --band: #123d52; --act: #7fd8ef; --act-ink: #03222f; --go: #9fe2f5; --go-bg: #1b5068; --off: #bfd3dc; --off-bg: #1d4354; --top: #03131b; }
+:root[data-look=sunset] { --bg: #fdf1e9; --card: #ffffff; --ink: #35150c; --soft: #704a3d; --line: #ecccbc; --edge: #96695a; --band: #fff0e4; --act: #ad3510; --act-ink: #ffffff; --go: #98300f; --go-bg: #ffdccb; --off: #654b42; --off-bg: #f3e2da; --top: #5e1f1c; }
+:root[data-look=sunset][data-dark] { --bg: #23100c; --card: #331a14; --ink: #fff0e9; --soft: #e2bfb1; --line: #6a4033; --edge: #b98b7b; --band: #452419; --act: #ff9f78; --act-ink: #360f02; --go: #ffb698; --go-bg: #652d1a; --off: #dcc5bc; --off-bg: #4c2f26; --top: #170806; }
+:root[data-look=grape] { --bg: #f4effa; --card: #ffffff; --ink: #24123a; --soft: #5e4d74; --line: #d7c9e6; --edge: #7e6a96; --band: #f0e8fa; --act: #5d2e9e; --act-ink: #ffffff; --go: #532790; --go-bg: #e6d8f8; --off: #554a63; --off-bg: #e7e0ee; --top: #35185c; }
+:root[data-look=grape][data-dark] { --bg: #180d26; --card: #251738; --ink: #f6effe; --soft: #cbb9e0; --line: #523d6d; --edge: #a08bbb; --band: #33214b; --act: #cba6ff; --act-ink: #22083f; --go: #d8bdff; --go-bg: #4a2d70; --off: #cfc3dc; --off-bg: #3b2b50; --top: #0f0719; }
+:root[data-look=graphite] { --bg: #efefed; --card: #ffffff; --ink: #22262a; --soft: #54595e; --line: #d0cfca; --edge: #6f757a; --band: #f0f1f2; --act: #3d4449; --act-ink: #ffffff; --go: #33383c; --go-bg: #dcdedf; --off: #4e5357; --off-bg: #e4e4e1; --top: #2b2f33; }
+:root[data-look=graphite][data-dark] { --bg: #17191b; --card: #222527; --ink: #f0efec; --soft: #c3c2bd; --line: #4a4f53; --edge: #979ca0; --band: #2c3033; --act: #dcd9d2; --act-ink: #1b1d1f; --go: #e6e4df; --go-bg: #454b50; --off: #cbcac6; --off-bg: #3a3f43; --top: #0d0e0f; }
+:root[data-look=fantastic] { --bg: #ffffff; --card: #ffffff; --ink: #1b1020; --soft: #5b4a62; --line: #d8cbdd; --edge: #7a6581; --band: #eaf8fc; --act: #750787; --act-ink: #ffffff; --go: #750787; --go-bg: #ffd9e6; --off: #55475b; --off-bg: #eee6f1; --top: #000000; }
+:root[data-look=fantastic][data-dark] { --bg: #160d1b; --card: #24172b; --ink: #ffffff; --soft: #d9c9df; --line: #57405f; --edge: #a990b1; --band: #35223f; --act: #ffafc8; --act-ink: #2d0334; --go: #ffc4d7; --go-bg: #5a2a66; --off: #d9c9df; --off-bg: #3f2a4a; --top: #000000; }
+/* Progress Pride stripes, the same as Food Roulette */
+[data-look=fantastic] .top::after { content: ""; display: block; height: 10px; background: linear-gradient(90deg, #fff 0 9.09%, #ffafc8 0 18.18%, #74d7ee 0 27.27%, #613915 0 36.36%, #000 0 45.45%, #e40303 0 54.54%, #ff8c00 0 63.63%, #ffed00 0 72.72%, #008026 0 81.81%, #004dff 0 90.9%, #750787 0); }
 * { box-sizing: border-box; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [hidden] { display: none !important; }
@@ -29,7 +43,7 @@ main:focus, h1:focus, .news h2:focus { outline: none; }
 .skip:focus { top: .5rem; }
 
 /* Header: a dark build plate */
-.top { background: #23302d; color: #f2f7f5; padding-top: env(safe-area-inset-top);
+.top { background: var(--top); color: #f2f7f5; padding-top: env(safe-area-inset-top);
   background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px); background-size: 16px 16px; }
 .top-row { display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: center; justify-content: space-between; min-height: 4rem; padding-block: .5rem; }
 .brand { font-size: 1.25rem; font-weight: 700; margin: 0; }
@@ -47,7 +61,7 @@ main:focus, h1:focus, .news h2:focus { outline: none; }
 .tool { position: relative; width: 2.875rem; height: 2.875rem; padding: 0; display: grid; place-items: center; border: 0; border-radius: .75rem; background: transparent; color: #f2f7f5; cursor: pointer; }
 .tool:hover { background: #ffffff1f; }
 .tool .ico { width: 1.625rem; height: 1.625rem; stroke-width: 2; }
-.dot-new { position: absolute; top: .3rem; right: .3rem; width: .8rem; height: .8rem; border-radius: 50%; background: #ffc53d; border: 2px solid #23302d; }
+.dot-new { position: absolute; top: .3rem; right: .3rem; width: .8rem; height: .8rem; border-radius: 50%; background: #ffc53d; border: 2px solid var(--top); }
 
 /* The bar at the bottom, in reach of a thumb */
 .nav { position: fixed; z-index: 6; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: .25rem max(.25rem, env(safe-area-inset-right)) calc(.25rem + env(safe-area-inset-bottom)) max(.25rem, env(safe-area-inset-left)); }
@@ -202,7 +216,8 @@ fieldset.sub-box > .btn { margin-top: .75rem; }
 .row [aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 
 /* The invoice or packing slip: always dark ink on white */
-.paper { color-scheme: light; background: #fff; color: #111; border: 1px solid var(--edge); border-radius: .5rem; padding: 1.25rem; margin-top: 1.25rem; }
+/* Invoices are always plain black on white, whatever theme is on */
+.paper { --ink: #111; --soft: #444; --line: #999; --edge: #767676; --band: #f0f3f7; --card: #fff; --bg: #fff; color-scheme: light; background: #fff; color: #111; border: 1px solid var(--edge); border-radius: .5rem; padding: 1.25rem; margin-top: 1.25rem; }
 .paper h2 { font-size: 1.6rem; }
 .paper { min-width: 0; }
 .paper h3 { font-size: 1rem; margin: 0 0 .125rem; }
@@ -330,8 +345,19 @@ dialog.sheet { width: min(100%, 34rem); max-width: 100%; margin: auto auto 0; bo
 .choose .ico { width: 1.4rem; height: 1.4rem; stroke-width: 2; }
 .shut { width: 100%; border-color: transparent; background: transparent; }
 
-.credits { text-align: center; padding: .5rem 0 .25rem; }
-.credits .by { font-size: 1.375rem; font-weight: 700; }
+.by { font-size: 1.1875rem; font-weight: 700; }
+
+/* Theme picker */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .625rem; }
+.modes { grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr)); }
+.modes .face { justify-content: space-between; }
+fieldset:has(.modes) { margin-top: 1.5rem; }
+.looks .face { flex-wrap: wrap; row-gap: .375rem; padding: .5rem .625rem .5rem; }
+.swatch { display: flex; order: -1; flex: 1 0 100%; height: 2.25rem; border-radius: .375rem; overflow: hidden; border: 1px solid var(--edge); }
+.swatch i { flex: 1; }
+.about { margin: 0; }
+.about dt { font-weight: 700; }
+.about dd { margin: 0 0 .75rem; }
 
 /* Extras, one line each until opened */
 .slim { font: inherit; width: 100%; min-height: 2.875rem; display: flex; align-items: center; gap: .625rem; padding: .375rem .875rem; margin-bottom: .625rem; border: 1px solid var(--edge); border-radius: .75rem; background: var(--card); color: var(--ink); text-align: left; cursor: pointer; list-style: none; }

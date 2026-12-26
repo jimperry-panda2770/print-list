@@ -3,7 +3,7 @@
 importScripts('version.js');
 const PREFIX = 'printlist-';
 const CACHE = PREFIX + APP.version;
-const FILES = ['./', 'style.css', 'version.js', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon-180.png'];
+const FILES = ['./', 'style.css', 'theme.js', 'version.js', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon-180.png'];
 const at = (f) => new URL(f, self.registration.scope).href;
 const KNOWN = new Set(FILES.map(at));
 

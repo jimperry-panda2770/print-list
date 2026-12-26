@@ -2,7 +2,7 @@
 (() => {
   // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
   // const VERSION = 11;
-  const APP = self.APP || { version: '11.1.0', notes: [] };
+  const APP = self.APP || { version: '11.2.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -58,7 +58,7 @@
 
   const SVG = { review: 'M4 5h16v11H4zM8 20h8M9 10l2 2l4-4', approved: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3l5-6', queue: 'M4 6h16M4 12h16M4 18h10', add: 'M12 5v14M5 12h14', more: 'M5 12h.1M12 12h.1M19 12h.1',
     mine: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', finished: 'M4 12l6 6L20 6', costs: 'M12 3v18M16.5 7.5c-1-1.3-2.5-1.8-4.5-1.8c-2.6 0-4.3 1.2-4.3 3c0 4.2 9 2.3 9 6.6c0 1.9-1.8 3.1-4.6 3.1c-2.2 0-4-.7-5-2.2', invoices: 'M6 3h12v18l-3-2l-3 2l-3-2l-3 2zM9 8h6M9 12h6',
-    refresh: 'M20 5v5h-5M20 10a8.2 8.2 0 1 0 .3 4', Search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', dots: 'M12 5h.1M12 12h.1M12 19h.1', Help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', Feedback: 'M4 4h16v12h-9l-5 4v-4h-2z',
+    refresh: 'M20 5v5h-5M20 10a8.2 8.2 0 1 0 .3 4', Search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', look: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.2c-.5-1.5.4-2.8 2-2.8h2.2c2 0 3.2-1.4 3.2-3.5c0-5.300-4-9.500-9-9.500M7.5 11.5h.1M10.5 7.5h.1M15.5 8h.1', dots: 'M12 5h.1M12 12h.1M12 19h.1', Help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', Feedback: 'M4 4h16v12h-9l-5 4v-4h-2z',
     Settings: 'M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7zM12 8.9a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2', 'Sign out': 'M10 4h-5v16h5M10 12h11M17 8l4 4l-4 4',
     Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
     Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5', Clash: 'M4 8h11M9 16h11M12 4v16', Quiet: 'M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z' };
@@ -167,6 +167,9 @@
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
       colors: out.colors.slice().sort((a, b) => first(a) - first(b)) };
     lastJson = JSON.stringify(data);
+    const own = box.get(localStorage, lookKey()), on = LOOK.get();
+    if (!own) { if (box.get(localStorage, 'lookFor') !== lookKey() && box.get(localStorage, 'lookFor')) LOOK.set({ look: 'workshop', mode: 'auto' }); } else if (own.look !== on.look || own.mode !== on.mode) LOOK.set(own);
+    box.set(localStorage, 'lookFor', lookKey());
   }
   function signOut(message) {
     note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
@@ -354,12 +357,12 @@
   function moreSheet() {
     const admin = data.me.role === 'Admin', line = (key, label, fn, n = 0) => h('button', { type: 'button', class: 'btn', 'aria-current': tab === key.toLowerCase() ? 'page' : null, onclick: fn }, icon(key), h('span', {}, label + (n ? ' (' + n + ')' : '')));
     sheet('More', [...tabs().filter(([k]) => !BAR[data.me.role].includes(k) && k !== 'search').map(([k, label]) => line(k, label, () => openTab(k), waitingOn(k))),
-      admin ? line('Settings', 'Settings', () => openTab('settings')) : null, line('refresh', 'Refresh the list', () => refresh()), line('Sign out', 'Sign out', signOutDialog)].filter(Boolean));
+      line('look', 'Appearance', () => openTab('look')), admin ? line('Settings', 'Settings', () => openTab('settings')) : null, line('refresh', 'Refresh the list', () => refresh()), line('Sign out', 'Sign out', signOutDialog)].filter(Boolean));
   }
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
   function show(moveFocus) {
-    if (!tabs().some(([k]) => k === tab) && tab !== 'help' && !(tab === 'feedback' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
+    if (!tabs().some(([k]) => k === tab) && tab !== 'help' && tab !== 'look' && !(tab === 'feedback' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
     const was = document.activeElement && document.activeElement.getAttribute('data-key');
     const inMain = $('main').contains(document.activeElement);
     drawNav();
@@ -368,6 +371,7 @@
     else if (tab === 'settings') h1 = settingsScreen();
     else if (tab === 'help') h1 = helpScreen();
     else if (tab === 'feedback') h1 = feedbackScreen();
+    else if (tab === 'look') h1 = lookScreen();
     else if (tab === 'calendar') h1 = calendarScreen();
     else if (tab === 'queue') h1 = queueScreen();
     else if (tab === 'search') h1 = searchScreen();
@@ -2073,6 +2077,7 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
+    look: ['Appearance', ['Pick a color theme, and whether the app is light, dark or matches your phone.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
     app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new. Credits, beside it, shows who made the app.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
@@ -2082,8 +2087,26 @@
       data ? go('All help', () => { tab = 'help'; paper = null; draftInvoice = null; show(true); }) : null, data ? go('Quick walkthrough', () => tour(0)) : null,
       data && data.me.role === 'Admin' ? go('Run setup', () => setup()) : null));
   }
+  /* ---------- Appearance ---------- */
+  // name, then the colors on its sample
+  const LOOKS = { workshop: ['Workshop', ['#23302d', '#0b5d4e', '#dcf1ea', '#7fdcc2']], ocean: ['Ocean', ['#06364f', '#0b5c86', '#cfeaf5', '#7fd8ef']], sunset: ['Sunset', ['#5e1f1c', '#ad3510', '#ffdccb', '#ff9f78']],
+    grape: ['Grape', ['#35185c', '#5d2e9e', '#e6d8f8', '#cba6ff']], graphite: ['Graphite', ['#2b2f33', '#3d4449', '#dcdedf', '#979ca0']],
+    fantastic: ['Fantastic', ['#ffffff', '#ffafc8', '#74d7ee', '#613915', '#000000', '#e40303', '#ff8c00', '#ffed00', '#008026', '#004dff', '#750787']] };
+  const lookKey = () => 'look.' + data.me.role + '.' + data.me.name; // so people who share a phone each keep their own
+  function lookScreen() {
+    const on = LOOK.get(), group = (legend, name, now, list, cls) => h('fieldset', {}, h('legend', {}, legend), h('div', { class: cls }, list.map(([v, text, colors]) => {
+      const i = h('input', { type: 'radio', name, value: v, 'data-key': name + '-' + v, onchange: () => { LOOK.set({ [name]: v }); box.set(localStorage, lookKey(), LOOK.get()); hear(text + ' is on.'); } });
+      i.checked = v === now;
+      return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, text, colors ? h('span', { class: 'swatch', 'aria-hidden': 'true' }, colors.map((c) => { const x = h('i'); x.style.background = c; return x; })) : null));
+    })));
+    return screen('Appearance', h('p', { class: 'hint' }, 'Tap a choice to see it right away. It’s saved on this phone, only for you.'),
+      group('Color theme', 'look', on.look, Object.entries(LOOKS).map(([k, [name, colors]]) => [k, name, colors]), 'looks'),
+      group('Light or dark', 'mode', on.mode, [['auto', 'Match my phone'], ['light', 'Light'], ['dark', 'Dark']], 'choices modes'),
+      h('p', { class: 'hint gap' }, 'Status colors, such as blue for Printing, stay the same in every theme.' + (data.me.role === 'Admin' && use('invoices') ? ' Invoices are always plain black on white.' : '')));
+  }
+
   function helpScreen() {
-    const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'app'];
+    const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'];
     return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null,
       btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })),
       ...pages.map((k) => h('section', {}, h('h2', { class: 'group' }, HELP[k][0]), tips(k))),
@@ -2091,7 +2114,9 @@
         h('div', { class: 'row' }, btn('What’s new', () => news(ready ? 'ready' : 'all'), '', { 'data-key': 'news' }), btn('Credits', creditsDialog, '', { 'data-key': 'credits' }))));
   }
   function creditsDialog() {
-    const d = dialog('Credits', h('div', { class: 'credits' }, h('p', { class: 'by' }, 'Print List'), h('p', {}, 'Idea, design direction and testing by ', h('strong', {}, 'Jim')), h('p', {}, 'Design and code by ', h('strong', {}, 'Claude'), ', made by Anthropic'), h('p', { class: 'hint' }, 'Version ' + APP.version)),
+    const d = dialog('Credits', h('p', { class: 'by' }, 'Made by Jim Perry and Claude.'),
+      h('dl', { class: 'about' }, h('dt', {}, 'Jim Perry'), h('dd', {}, 'The idea, the decisions and the testing'), h('dt', {}, 'Claude'), h('dd', {}, 'The design, code and writing. Claude is an AI made by Anthropic.')),
+      h('p', {}, 'With thanks to MakerWorld and the designers who share their models there. Print List isn’t connected to MakerWorld or Bambu Lab.'), h('p', { class: 'hint' }, 'Print List, version ' + APP.version),
       h('div', { class: 'row' }, btn('Close', () => d.close(), 'main')));
   }
 
@@ -2101,14 +2126,14 @@
   const TOUR = {
     Client: [
       ['Ask for a 3D print in seconds', () => [para('Find something you like on MakerWorld and send it here.'), ul('No need to text links or explain which one you meant.', 'You can see where your print is at any time.', 'Only you and the person printing see your requests.')]],
-      ['1. Getting around', () => [para('The buttons at the bottom switch screens. More has Refresh and Sign out.'), para('Each request shows the basics. Tap its name for the details, or the three dots to change or cancel it.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom switch screens. More has Appearance for color themes, Refresh and Sign out.'), para('Each request shows the basics. Tap its name for the details, or the three dots to change or cancel it.')]],
       ['1. Share a model', () => [para('Add has a button that opens MakerWorld. When you find a model, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
       ['2. Say what you want', () => [para('Choose how many and what color, and add a note if you need to. Then tap Send request.')]],
       ['3. Follow along', () => [para('My requests shows each step, from review to printed. ' + (use('calendar') ? 'Calendar shows when your prints are planned.' : '')), use('feedback') ? para('Have an idea for the app? Tap Feedback at the top.') : null]],
     ],
     Admin: [
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
-      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Appearance for color themes, Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Copy the print number into Bambu Handy to start it.')]],
       ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. The calendar shows it all by day.')], 'calendar'],

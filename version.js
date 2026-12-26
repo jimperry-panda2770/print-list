@@ -4,8 +4,15 @@
 // This file is public: never put names, codes or prices in it.
 self.APP = {
   id: 'printlist',
-  version: '11.1.0',
+  version: '11.2.0',
   notes: [
+    { version: '11.2.0', date: 'December 26, 2026', items: [
+      'Pick your own color theme: Workshop, Ocean, Sunset, Grape, Graphite or Fantastic. It’s under More, in Appearance.',
+      'Choose light, dark, or match your phone.',
+      'Your choice is only for you. Status colors stay the same in every theme.'
+    ], admin: [
+      'Invoices stay plain black on white in every theme.'
+    ] },
     { version: '11.1.0', date: 'December 25, 2026', items: [
       'Help has a Credits button that shows who made the app.'
     ], admin: [

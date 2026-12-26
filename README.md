@@ -120,7 +120,12 @@ Version 10.3.0 and later need a script with `stop_` in it, which handles canceli
 | File | What it is |
 |---|---|
 | `index.html`, `style.css`, `app.js` | The app |
+| `theme.js` | Turns on the color theme each person picked. The colors are in `style.css` |
 | `version.js` | Version number and what's-new notes |
 | `config.js` | Your Google web app address |
 | `sw.js` | Opening without a signal, and updates |
 | `manifest.webmanifest`, `icon-*.png` | Home screen name and icons |
+
+## Credits
+
+Made by Jim Perry and Claude, an AI made by Anthropic. Models come from MakerWorld and their designers. Print List isn't connected to MakerWorld or Bambu Lab.
