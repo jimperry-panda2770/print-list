@@ -68,25 +68,14 @@
     return s;
   }
 
-  /* ---------- Saving: covers the screen so nothing else can be tapped until it finishes ---------- */
-  let holding = null;
+  /* ---------- Saving: working.js covers the screen so nothing else can be tapped until it finishes ---------- */
   const cover = {
-    on(text) {
-      cover.off(); quiet();
-      const words = h('p', { tabindex: '-1', role: 'status' }, text), d = h('dialog', { class: 'saving', 'aria-label': text }, h('span', { class: 'spin', 'aria-hidden': 'true' }), words);
-      d.addEventListener('cancel', (e) => e.preventDefault());
-      // Phones let a second Back press through, so put it straight up again if it isn't done
-      d.addEventListener('close', () => { if (holding && holding.d === d) d.showModal(); else d.remove(); });
-      document.body.append(d);
-      holding = { d, words, slow: setTimeout(() => { words.textContent = 'Still saving. Keep the app open.'; }, 8000) };
-      d.showModal(); words.focus();
-    },
-    say(text) { if (holding) { clearTimeout(holding.slow); holding.words.textContent = text; } },
-    off() { if (!holding) return; const { d, slow } = holding; holding = null; clearTimeout(slow); d.close(); d.remove(); },
+    on(text) { quiet(); Working.show(text, true); }, say(text) { Working.show(text, true); }, off() { if (Working.on) Working.off(); },
+    done(text) { quiet(); Working.done(text); }
   };
-  window.addEventListener('beforeunload', (e) => { if (holding) e.preventDefault(); });
+
   // A form the person is filling in, not counting the saving message
-  const formOpen = () => document.querySelector('dialog[open]:not(.saving)');
+  const formOpen = () => document.querySelector('dialog[open]:not(.working)');
 
   /* ---------- MakerWorld links ---------- */
   // Accepts a link, share text that contains a link, or just the print number.
@@ -176,7 +165,7 @@
     self.ROLE = ''; GoogleIn.forget();
     note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
     box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null);
-    cover.off();
+    Working.off();
     document.querySelectorAll('dialog').forEach((d) => d.close());
     signIn(message);
   }
@@ -191,8 +180,7 @@
     try {
       const out = await api(action, body);
       take(out);
-      cover.off();
-      if (done) { show(); say(done, 'good'); }
+      if (done) { show(); cover.done(done); } else cover.off();
       return out;
     } catch (e) {
       if (e.code === 'auth') return null;
@@ -269,7 +257,7 @@
         const out = await api(action, { token: undefined, ...what, remember: keep.checked });
         token = out.token;
         box.set(keep.checked ? localStorage : sessionStorage, 'token', token);
-        take(out); cover.off(); show(true); welcome();
+        take(out); show(true); Working.done('You’re signed in.', welcome);
       } catch (ex) {
         cover.off();
         if (ex.code === 'code' && bad) bad(ex.message); else { problem.textContent = ex.message; problem.hidden = false; }
@@ -639,10 +627,10 @@
       const text = note.message.trim(), rated = note.stars !== had;
       err.hidden = !!(text || rated); err.textContent = err.hidden ? '' : note.stars ? 'Change your stars or write a message.' : 'Tap a star or write a message.';
       if (!err.hidden) return;
-      if (!text) { const n = note.stars; note = null; await Kit.sendRating({ stars: n }); show(true); say('Thank you for the stars.', 'good'); return; }
+      if (!text) { const n = note.stars; note = null; cover.on('Sending…'); await Kit.sendRating({ stars: n }); show(true); cover.done('Thank you for the stars.'); return; }
       const copy = { stars: note.stars, kind: note.kind, comment: text };
       const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
-      if (out) { Kit.sendRating(copy); note = null; show(true); say(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.', 'good'); }
+      if (out) { Kit.sendRating(copy); note = null; show(true); cover.done(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.'); }
     } }, stars, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, err, h('div', {}, go), h('p', { class: 'hint' }, 'A copy goes to the people who make the app: your stars, message and version, with no name.')),
       ...(admin ? inbox() : [h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.')]));
   }
@@ -1251,7 +1239,7 @@
       saveDraft(null);
       tab = parent ? 'approved' : 'mine';
       show(true);
-      say(parent ? label + ' is approved.' : label + ' was sent for review.' + (outage().all ? ' It will wait until a printer is available.' : ''), 'good');
+      cover.done(parent ? label + ' is approved.' : label + ' was sent for review.' + (outage().all ? ' It will wait until a printer is available.' : ''));
     }
     const form = h('form', { novalidate: true, oninput: keep, onchange: keep, onsubmit: (e) => { e.preventDefault(); send(); } },
       h('div', { class: 'field' }, h('p', { class: 'hint', id: 'find-hint' }, 'Don’t have a model yet? Find one, then share it to Print List or copy its link.'),
@@ -1286,7 +1274,7 @@
     let p = d.querySelector('.problem');
     if (p) p.remove();
     const out = await act(button, action, body);
-    if (out) { d.close(); say(done, 'good'); return out; }
+    if (out) { d.close(); cover.done(done); return out; }
     if (d.isConnected) {
       p = h('p', { class: 'problem', role: 'alert' }, lastProblem);
       d.querySelector('h2').after(p);
@@ -1817,7 +1805,7 @@
       const out = await act(go, 'invoice', { id: v.id, real, client: v.client, from: v.from, to: v.to, prints, waiveMarkup: !!v.waiveMarkup, discount: readNumber(v.discount), extra: readNumber(v.extra),
         extraLabel: v.extraLabel, delivery: v.delivery, note: v.note, taxPct: real ? readNumber(v.taxPct) : null, taxExempt: !!v.taxExempt, due: v.due });
       if (!out) return;
-      draftInvoice = null; paper = { id: out.invoice, slip: false }; show(true); say('Invoice created.', 'good');
+      draftInvoice = null; paper = { id: out.invoice, slip: false }; show(true); cover.done('Invoice created.');
     } }, parts, h('div', { class: 'row' }, c ? go : null, btn('Cancel', () => { draftInvoice = null; show(true); })));
     return screen('New invoice', practice(), form);
   }
@@ -2335,7 +2323,7 @@
 
   // The walkthrough opens once for each person on each device, but not on top of a link that was just shared.
   function welcome() {
-    if (!data || draft || document.querySelector('dialog[open]')) return;
+    if (!data || draft || formOpen()) return;
     if (!box.get(localStorage, tourKey())) tour(0);
   }
 

@@ -1,5 +1,5 @@
 /* Looks for the shared parts in kit.js. The app's own colors are passed in here. */
-#ksheet, #update, #ktoast, .kcard { --p: var(--card); --i: var(--ink); --s: var(--soft); --r: var(--line); --e: var(--edge); --go: var(--act); --on: var(--act-ink); --k: var(--act); --onk: var(--act-ink); font: 400 1.0625rem/1.45 var(--font); text-align: left; }
+#ksheet, #update, #ktoast, dialog.working, .kcard { --p: var(--card); --i: var(--ink); --s: var(--soft); --r: var(--line); --e: var(--edge); --go: var(--act); --on: var(--act-ink); --k: var(--act); --onk: var(--act-ink); font: 400 1.0625rem/1.45 var(--font); text-align: left; }
 /* Resets and pieces for apps that bring no styles of their own for these */
 #ksheet button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; min-height: 0; touch-action: manipulation; }
 #ksheet { touch-action: pan-y; -webkit-user-select: text; } #ksheet .body { touch-action: pan-y; } #ksheet * { box-sizing: border-box; min-width: 0; }

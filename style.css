@@ -188,9 +188,6 @@ dialog h2 { margin-bottom: .75rem; }
 .notice :focus-visible { outline-color: #fff; }
 
 /* Saving: the browser keeps everything behind this out of reach */
-dialog.saving { width: max-content; max-width: calc(100% - 2rem); border: 2px solid var(--act); padding: 1.125rem 1.5rem; background: var(--card); overflow: hidden; }
-dialog.saving[open] { display: flex; align-items: center; gap: .875rem; }
-dialog.saving p { margin: 0; font-weight: 700; font-size: 1.1875rem; outline: none; }
 .spin { width: 1.75rem; height: 1.75rem; flex: none; border: 4px solid var(--line); border-top-color: var(--act); border-radius: 50%; }
 
 .field label.check { display: flex; margin: 0; }
