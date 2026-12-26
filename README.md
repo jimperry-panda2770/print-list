@@ -9,6 +9,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 
 **For the admin**
 - Approve requests, queue them on a printer, and schedule around quiet time
+- Mark a printer unavailable for maintenance, and clients see a notice
 - See everything on a calendar, and search by name or number
 - Track costs, licenses, invoices and packing slips
 - Turn off the parts you don't use

@@ -164,7 +164,7 @@
     if (out.version > 7) { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
     if (out.version !== 7) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
-    data = { me: out.me, canStop: out.canStop === true, googleReady: out.googleReady === true, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
+    data = { me: out.me, canStop: out.canStop === true, googleReady: out.googleReady === true, use: out.use, feedback: out.feedback, down: out.down || null, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
       colors: out.colors.slice().sort((a, b) => first(a) - first(b)) };
     lastJson = JSON.stringify(data); self.ROLE = data.me.role === 'Admin' ? 'admin' : 'user';
@@ -398,7 +398,7 @@
         ? (a, b) => b.updated.localeCompare(a.updated) : tab === 'mine'
           ? (a, b) => b.added.localeCompare(a.added) : (a, b) => a.added.localeCompare(b.added));
       const admin = data.me.role === 'Admin', by = { ...(admin ? { client: (i) => i.person } : {}), ...(tab === 'mine' || tab === 'finished' ? { status: (i) => overall(i).textContent } : {}), date: (i) => localDay(tab === 'finished' ? i.updated : i.added) };
-      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
+      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'mine' ? offNotice(false) : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
       withTools(h1);
     }
     titled(h1);
@@ -795,6 +795,35 @@
   const stamp = (ms) => { const d = new Date(ms), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()); };
   const timeOf = (ms) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const until = (from, to) => (stamp(from).slice(0, 10) === stamp(to).slice(0, 10) ? timeOf(to) : clock(stamp(to)));
+  /* Printers that can't be used for a while. A blank start means now, and a blank end means until the admin says so. */
+  const OFF = { Maintenance: 'down for maintenance', Repairs: 'down for repairs', 'Out of filament': 'out of filament', Unavailable: 'unavailable' };
+  const offAt = (o) => { if (!o || !OFF[o.why]) return null; const start = o.from ? new Date(o.from).getTime() : 0, end = o.until ? new Date(o.until).getTime() : Infinity; return end > Date.now() ? { title: o.title, why: o.why, start, end, on: start <= Date.now() } : null; };
+  const offOf = (m) => (m && m.off ? offAt({ ...m.off, title: m.title }) : null);
+  const offText = (o) => o.title + (o.on ? ' is ' + OFF[o.why] + (o.end < Infinity ? ' until ' + until(Date.now(), o.end) : '') : ' will be ' + OFF[o.why] + ' from ' + until(Date.now(), o.start) + (o.end < Infinity ? ' to ' + until(o.start, o.end) : ''));
+  const offForever = (printerId) => { const o = offOf(data.printers.find((m) => m.id === printerId)); return !!o && o.end === Infinity; };
+  const outage = () => { const list = ((data.down && data.down.list) || []).map(offAt).filter(Boolean), on = list.filter((o) => o.on), ends = on.map((o) => o.end); return { list, on, all: on.length > 0 && on.length >= data.down.total, total: data.down ? data.down.total : 0, back: Math.min(...ends) }; };
+  // What a client sees before asking for a print
+  function offNotice(asking) {
+    const f = outage();
+    if (!f.list.length) return null;
+    return h('div', { class: 'warn', role: 'note' }, h('strong', {}, f.all ? (f.total > 1 ? 'No printers are available right now' : 'The printer isn\u2019t available right now') : f.on.length > 1 ? 'Some printers aren\u2019t available' : f.on.length ? 'One printer isn\u2019t available' : 'Planned time off'),
+      f.list.map((o) => h('p', {}, offText(o) + '.')), asking ? h('p', {}, f.all ? 'You can still ask. Your request will wait' + (f.back < Infinity && f.on.length < 2 ? ' until then.' : ' until a printer is back.') : f.on.length ? 'You can still ask. It may take a little longer.' : 'You can still ask.') : null);
+  }
+  function offForm(m) {
+    const o = offOf(m) ? m.off : {}, n = allPrints().filter((x) => x.p.printerId === m.id && ['Queued', 'Scheduled', 'Printing'].includes(x.p.status)).length, now = () => stamp(Date.now());
+    formDialog((offOf(m) ? 'Time off for ' : 'Mark unavailable: ') + m.title, [
+      { id: 'why', label: 'Why?', kind: 'select', value: o.why || 'Maintenance', options: [['Maintenance', 'Maintenance'], ['Repairs', 'Needs repair'], ['Out of filament', 'Out of filament'], ['Unavailable', 'Other reason']] },
+      { id: 'from', label: 'Starts (optional)', kind: 'datetime-local', value: o.from, hint: 'Leave blank for right now.' },
+      { id: 'until', label: 'Back by (optional)', kind: 'datetime-local', value: o.until, hint: 'Leave blank if you don\u2019t know. It comes back by itself at this time.', test: (v) => (!v ? '' : v.slice(0, 16) <= now() ? 'Pick a time that hasn\u2019t passed.' : $('f-from').value && v.slice(0, 16) <= $('f-from').value.slice(0, 16) ? 'This needs to be after the start.' : '') },
+    ], 'Save', (v) => ['printerOff', { id: m.id, off: true, why: v.why, from: v.from.slice(0, 16), until: v.until.slice(0, 16) }, 'Saved. Clients see this when they add a request.'], null,
+      (n ? (n === 1 ? 'The print on it stays' : 'The ' + n + ' prints on it stay') + ' where ' + (n === 1 ? 'it is' : 'they are') + '. ' : '') + 'Clients see a notice, and can still ask for prints.');
+  }
+  const offButtons = (m, where) => { const o = offOf(m), b = (text, k, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + m.title, 'data-key': where + k + m.id });
+    return !data.down || !m.active ? [] : o ? [b(o.on ? 'Available again' : 'Cancel time off', 'on', (e) => act(e.currentTarget, 'printerOff', { id: m.id, off: false }, m.title + ' is available.'), where === 'qo' ? 'main' : ''), b('Change time off', 'ch', () => offForm(m))] : [b('Mark unavailable', 'of', () => offForm(m))]; };
+  function offPanel() {
+    const list = data.printers.filter((m) => m.active && offOf(m));
+    return list.length ? h('ul', { class: 'list fit', role: 'list' }, list.map((m) => h('li', { class: 'sub-box' }, h('p', { class: 'warn' }, offText(offOf(m)) + '.'), h('div', { class: 'row top-gap' }, offButtons(m, 'qo'))))) : null;
+  }
   // When a print holds its printer, or null if it doesn't yet
   function hold(p) {
     const long = Math.max(LEAST, estOf(p) || 0) * MIN;
@@ -805,6 +834,7 @@
     return { start, end: Math.max(start + long, Date.now()), over: start + long < Date.now() };
   }
   const holds = (printerId, skip) => allPrints().filter((x) => x.p.printerId === printerId && !skip.includes(x.p.id)).map((x) => ({ ...x, at: hold(x.p) }))
+    .concat(data.printers.filter((m) => m.id === printerId && offOf(m)).map((m) => { const o = offOf(m); return { off: o, i: { name: 'time off', person: '' }, p: { id: '', status: 'Off', printerId }, at: { start: o.start, end: o.end } }; }))
     // A scheduled print whose whole time has gone by no longer holds the printer.
     .filter((x) => x.at && x.at.end + gap() * MIN > Date.now()).sort((a, b) => a.at.start - b.at.start);
   const meets = (a, b) => a.start < b.end + gap() * MIN && b.start < a.end + gap() * MIN;
@@ -836,12 +866,13 @@
     for (let n = 0; n < 2000; n++) {
       const x = clash(printerId, t, mins, skip), q = !x && !anyHour && quietHit(t, mins);
       if (!x && !q) break;
+      if (x && x.at.end === Infinity) return null; // the printer is off, with no end date
       t = Math.ceil((x ? x.at.end + gap() * MIN : q.to) / five) * five;
     }
     return t;
   }
   const overlap = (p) => { const at = data.me.role === 'Admin' && p.printerId && p.status === 'Scheduled' && hold(p); return at && at.end > Date.now() ? holds(p.printerId, [p.id]).find((x) => meets(at, x.at)) : null; };
-  const inWay = (x) => x.i.name + ' for ' + x.i.person + (x.p.status === 'Printing' ? (x.at.over ? ' is still printing, past its estimate' : ' is printing until about ' + until(Date.now(), x.at.end)) : ' is scheduled ' + clock(stamp(x.at.start)) + ' to ' + until(x.at.start, x.at.end));
+  const inWay = (x) => x.off ? offText(x.off) : x.i.name + ' for ' + x.i.person + (x.p.status === 'Printing' ? (x.at.over ? ' is still printing, past its estimate' : ' is printing until about ' + until(Date.now(), x.at.end)) : ' is scheduled ' + clock(stamp(x.at.start)) + ' to ' + until(x.at.start, x.at.end));
 
   // Queued prints on a printer that have an estimate, one from each group, oldest first
   function waiting(printerId, skip = []) {
@@ -850,7 +881,9 @@
   }
   // A printer's next free stretch, and which queued prints fit in it. The longest that fits comes first, so the least time is wasted.
   function opening(printerId) {
-    const t = nextOpen(printerId, Date.now(), 1, []), next = holds(printerId, []).find((x) => x.at.start > t), night = nights(t, t + 48 * 60 * MIN).find((n) => n.from > t);
+    const t = nextOpen(printerId, Date.now(), 1, []);
+    if (!t) return { off: true, list: [], fits: [], blank: 0 };
+    const next = holds(printerId, []).find((x) => x.at.start > t), night = nights(t, t + 48 * 60 * MIN).find((n) => n.from > t);
     const toPrint = next ? next.at.start - gap() * MIN : Infinity, toQuiet = night ? night.last : Infinity, end = Math.min(toPrint, toQuiet), list = waiting(printerId);
     const fits = list.filter((x) => estOf(x.p) && t + estOf(x.p) * MIN <= toQuiet && t + Math.max(LEAST, estOf(x.p)) * MIN <= toPrint);
     if (end < Infinity) fits.sort((a, b) => estOf(b.p) - estOf(a.p));
@@ -870,8 +903,8 @@
   function movable(m) {
     const queued = allPrints().filter((x) => x.p.status === 'Queued' && x.p.printerId).sort(order), seen = new Set();
     return queued.filter((x) => estOf(x.p) && suits(x.p).includes(m.id) && x.p.copies <= m.max).map((x) => ({ ...x, here: turn(m.id, estOf(x.p), queued.filter((y) => y.p.printerId === m.id), x.p.id),
-      there: turn(x.p.printerId, estOf(x.p), queued.slice(0, queued.indexOf(x)).filter((y) => y.p.printerId === x.p.printerId), x.p.id) }))
-      .filter((x) => x.here && x.there && x.there - x.here >= 10 * MIN).sort((a, b) => (b.there - b.here) - (a.there - a.here)).filter((x) => !seen.has(x.p.group) && seen.add(x.p.group)).slice(0, 2);
+      there: offForever(x.p.printerId) ? Infinity : turn(x.p.printerId, estOf(x.p), queued.slice(0, queued.indexOf(x)).filter((y) => y.p.printerId === x.p.printerId), x.p.id) }))
+      .filter((x) => x.here && x.there && x.there - x.here >= 10 * MIN).sort((a, b) => (b.there - b.here) - (a.there - a.here) || 0).filter((x) => !seen.has(x.p.group) && seen.add(x.p.group)).slice(0, 2);
   }
   const batchOf = (x) => { const g = groupOf(x.i, x.p); return g.length > 1 ? ', batch ' + (g.findIndex((y) => y.id === x.p.id) + 1) + ' of ' + g.length : ''; };
   // Moves a print to another printer and schedules it, or starts it now. The time can be corrected first.
@@ -899,7 +932,7 @@
     const moved = [];
     const rows = data.printers.filter((p) => p.active).map((m) => ({ m, moves: movable(m) })).filter((x) => x.moves.length || waiting(x.m.id).length).map(({ m, moves }) => {
       const o = opening(m.id), best = o.fits[0], out = [h('h3', {}, m.title)], room = Math.floor((o.end - o.t) / MIN);
-      out.push(h('p', {}, (o.now ? 'Free now' : 'Free ' + clock(stamp(o.t))) + (o.end === Infinity ? '.' : ', for ' + lasts(room) + '. Then ' + o.why + '.')));
+      out.push(o.off ? h('p', {}, offText(offOf(m)) + '.') : h('p', {}, (o.now ? 'Free now' : 'Free ' + clock(stamp(o.t))) + (o.end === Infinity ? '.' : ', for ' + lasts(room) + '. Then ' + o.why + '.')));
       if (best) {
         if (!first || (o.now && !first.now)) first = { now: o.now, text: best.i.name + (o.now ? ', now' : ', ' + clock(stamp(o.t))) + ' on ' + m.title };
         const b = (text, k, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + best.i.name, 'data-key': 'fit-' + k + m.id });
@@ -912,7 +945,7 @@
           first ? h('div', { class: 'row' }, btn('Schedule', () => scheduleDialog(first.i, first.p, stamp(first.t)), '', { 'aria-label': 'Schedule, ' + first.i.name, 'data-key': 'fit-at' + m.id })) : null);
       }
       if (o.blank) out.push(h('p', { class: 'hint' }, (o.blank === 1 ? '1 queued print has' : o.blank + ' queued prints have') + ' no estimate, so the app can’t tell if ' + (o.blank === 1 ? 'it fits' : 'they fit') + '.'));
-      if (moves.length) { count2 += moves.length; moved.push(h('li', { class: 'sub-box' }, h('h3', {}, 'To ' + m.title), h('ul', { class: 'prints', role: 'list' }, moves.map((x) => h('li', {}, h('span', { class: 'grow' }, h('strong', {}, x.i.name + batchOf(x)), ', about ' + lasts(estOf(x.p)) + '. Could start ' + (x.here - Date.now() <= 5 * MIN ? 'now' : clock(stamp(x.here))) + ' instead of ' + clock(stamp(x.there)) + ' on ' + x.p.printer + '.'),
+      if (moves.length) { count2 += moves.length; moved.push(h('li', { class: 'sub-box' }, h('h3', {}, 'To ' + m.title), h('ul', { class: 'prints', role: 'list' }, moves.map((x) => h('li', {}, h('span', { class: 'grow' }, h('strong', {}, x.i.name + batchOf(x)), ', about ' + lasts(estOf(x.p)) + '. Could start ' + (x.here - Date.now() <= 5 * MIN ? 'now' : clock(stamp(x.here))) + (x.there === Infinity ? '. ' + x.p.printer + ' is unavailable.' : ' instead of ' + clock(stamp(x.there)) + ' on ' + x.p.printer + '.')),
         btn('Move', () => moveDialog(x.i, x.p, m, x.here), '', { 'aria-label': 'Move ' + x.i.name + batchOf(x) + ' to ' + m.title, 'data-key': 'mv-' + x.p.id })))))); }
       return h('li', { class: 'sub-box' }, out);
     });
@@ -951,9 +984,10 @@
     const next = btn('Use next open time', () => {
       if (!time.check(true)) return;
       const t = nextOpen(p.printerId, start() || Date.now(), time.get(), [p.id], free());
-      if (!t) { err.textContent = tooLong; return; }
+      if (!t) { err.textContent = noWay(); return; }
       when.input.value = stamp(t); look(); hear(clock(when.input.value));
     });
+    const noWay = () => (offForever(p.printerId) ? p.printer + ' has no end to its time off yet. Pick another printer, or set when it\u2019s back.' : tooLong);
     const tooLong = 'This print is too long to finish outside quiet time. Tick “Allow during quiet time” to schedule it.';
     const same = () => p.status === 'Scheduled' && when.input.value.slice(0, 16) === String(p.when || '').slice(0, 16);
     function look() {
@@ -973,7 +1007,7 @@
       const elsewhere = x ? suits(p).map((id) => ({ m: data.printers.find((y) => y.id === id), t: nextOpen(id, t, m, [p.id], free()) })).filter((y) => y.t && (!open || y.t < open) && p.copies <= y.m.max).sort((a, b) => a.t - b.t) : [];
       if (elsewhere.length) swapBox.append(h('div', { class: 'sub-box fit' }, h('h3', {}, 'Sooner on another printer'), h('ul', { class: 'prints', role: 'list' }, elsewhere.map((y) => h('li', {}, h('span', { class: 'grow' }, y.m.title + ', ' + clock(stamp(y.t))),
         btn('Use this', () => { swapBox.closest('dialog').close(); moveDialog(i, { ...p, est: m }, y.m, y.t); }, '', { 'aria-label': 'Use this, ' + y.m.title }))))));
-      says.textContent = x || q ? (x ? inWay(x) : t >= q.from ? 'That is in quiet time, ' + quietText() : 'It would finish about ' + until(t, t + m * MIN) + ', in quiet time') + '. ' + (open ? 'Next open time: ' + clock(stamp(open)) + '.' : p.printerId ? tooLong : '')
+      says.textContent = x || q ? (x ? inWay(x) : t >= q.from ? 'That is in quiet time, ' + quietText() : 'It would finish about ' + until(t, t + m * MIN) + ', in quiet time') + '. ' + (open ? 'Next open time: ' + clock(stamp(open)) + '.' : p.printerId ? noWay() : '')
         : 'Done about ' + until(t, t + m * MIN) + '. ' + p.printer + ' is free again at ' + until(t, t + (Math.max(LEAST, m) + gap()) * MIN) + '.';
     }
     const list = p.printerId ? holds(p.printerId, [p.id]) : [];
@@ -1010,7 +1044,7 @@
     const a = new Date(d + 'T00:00').getTime(), b = a + 24 * 60 * MIN;
     return h('div', { class: 'sub-box' }, h('h3', {}, 'Printer times'), h('ul', { class: 'tips' }, data.printers.filter((p) => p.active).map((p) => {
       const list = holds(p.id, []).filter((x) => x.at.start < b && x.at.end > a);
-      return h('li', {}, h('strong', {}, p.title + ': '), list.length ? list.map((x) => 'busy ' + (x.at.start < a ? 'from earlier' : timeOf(x.at.start)) + ' to ' + (x.at.end > b ? 'the next day' : timeOf(x.at.end))).join(', ') : d < data.today ? 'nothing scheduled' : 'free all day');
+      return h('li', {}, h('strong', {}, p.title + ': '), list.length ? list.map((x) => (x.off ? 'unavailable ' : 'busy ') + (x.at.start < a ? 'from earlier' : timeOf(x.at.start)) + ' to ' + (x.at.end > b ? 'the next day' : timeOf(x.at.end))).join(', ') : d < data.today ? 'nothing scheduled' : 'free all day');
     })), quietSet() ? h('p', { class: 'hint' }, 'Quiet time is ' + quietText() + '.') : null);
   }
 
@@ -1020,7 +1054,7 @@
   function queueScreen() {
     const all = allPrints(), cards = [];
     for (const x of all) if (!cards.some((c) => c.p.group === x.p.group)) cards.push({ i: x.i, p: current(groupOf(x.i, x.p)) });
-    const h1 = screen('Print queue', stoppedPanel(), fitPanel(), ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
+    const h1 = screen('Print queue', stoppedPanel(), offPanel(), fitPanel(), ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
       const list = shown.filter((x) => x.p.status === s).sort((a, b) => (s === 'Scheduled' ? (a.p.when || '9').localeCompare(b.p.when || '9') : 0) || a.p.updated.localeCompare(b.p.updated));
       return list.length ? h('section', { 'aria-labelledby': 'g-' + s }, h('h2', { class: 'group ' + s, id: 'g-' + s }, icon(s), s + ' (' + list.length + ')'),
         h('ul', { class: 'list', role: 'list' }, list.map((x) => printCard(x.i, x.p)))) : null;
@@ -1079,7 +1113,7 @@
       line: [i.person, many ? 'batch ' + nth + ' of ' + group.length + ', ' + copies(p.copies) : copies(total), i.color, p.printer || 'no printer yet',
         p.status === 'Scheduled' ? (p.when ? clock(p.when) : 'no time set') : printing && est ? (at.over ? 'past its estimate' : 'done about ' + until(Date.now(), at.end)) : p.status !== 'Printed' && est ? lasts(est) : ''],
       badge: tab === 'queue' ? null : badge(p.status), // the queue is already grouped by status
-      notes: [hit ? h('p', { class: 'warn' }, h('strong', {}, 'Time conflict. '), inWay(hit) + '. Change one of the times.') : intoQuiet(p) ? h('p', { class: 'warn' }, h('strong', {}, 'In quiet time. '), 'Quiet time is ' + quietText() + '. Tap Change time to move it or allow it.') : null,
+      notes: [hit ? h('p', { class: 'warn' }, h('strong', {}, hit.off ? 'Printer unavailable. ' : 'Time conflict. '), inWay(hit) + (hit.off ? '. Change this print\u2019s time or printer.' : '. Change one of the times.')) : intoQuiet(p) ? h('p', { class: 'warn' }, h('strong', {}, 'In quiet time. '), 'Quiet time is ' + quietText() + '. Tap Change time to move it or allow it.') : null,
         isPick(p) ? h('p', { class: 'pick' }, h('strong', {}, 'Best fit for the next opening')) : null, words('Note', i.note)],
       detail: [h('dl', { class: 'facts' }, facts), lines] });
   }
@@ -1104,7 +1138,8 @@
   // What starting right now would run into, in words
   function risks(p) {
     const now = Date.now(), next = clash(p.printerId, now, estOf(p), [p.id]), q = p.quietOk ? null : quietHit(now, estOf(p));
-    return [next && next.p.status !== 'Printing' ? inWay(next) + ', so that one will show a time conflict until you move it.' : '',
+    const off = offOf(data.printers.find((m) => m.id === p.printerId));
+    return [off && off.on ? offText(off) + '.' : '', next && next.p.status !== 'Printing' && !(next.off && next.off.on) ? inWay(next) + ', so that one will show a time conflict until you move it.' : '',
       !q ? '' : now >= q.from ? 'It is quiet time now, until ' + until(now, q.to) + '.' : 'It should finish about ' + until(now, now + estOf(p) * MIN) + ', in quiet time.'].filter(Boolean);
   }
   function startPrint(button, i, p) {
@@ -1216,7 +1251,7 @@
       saveDraft(null);
       tab = parent ? 'approved' : 'mine';
       show(true);
-      say(parent ? label + ' is approved.' : label + ' was sent for review.', 'good');
+      say(parent ? label + ' is approved.' : label + ' was sent for review.' + (outage().all ? ' It will wait until a printer is available.' : ''), 'good');
     }
     const form = h('form', { novalidate: true, oninput: keep, onchange: keep, onsubmit: (e) => { e.preventDefault(); send(); } },
       h('div', { class: 'field' }, h('p', { class: 'hint', id: 'find-hint' }, 'Don’t have a model yet? Find one, then share it to Print List or copy its link.'),
@@ -1224,7 +1259,7 @@
       h('div', { class: 'field' }, h('label', { for: 'link' }, 'MakerWorld link'), h('p', { class: 'hint', id: 'link-hint' }, 'Paste the link or the print number.'), h('div', { class: 'row' }, link, paste), err),
       found, who && who.el, name.el, qty.el, color.el, note.el, h('div', {}, go));
     const h1 = screen(parent ? 'Add a print' : 'Add a request',
-      shareMissed ? h('p', { class: 'problem', role: 'alert' }, 'That share did not include a MakerWorld model link. Open the model’s own page, then share again.') : null, form);
+      shareMissed ? h('p', { class: 'problem', role: 'alert' }, 'That share did not include a MakerWorld model link. Open the model’s own page, then share again.') : null, parent ? null : offNotice(true), form);
     shareMissed = false;
     look(false);
     return h1;
@@ -1347,13 +1382,14 @@
       const p = list.find((x) => x.id === get()), t = p && data.printTypes.find((x) => x.name === p.type);
       note.textContent = i.color === 'As shown' && t && !t.multicolor
         ? p.title + ' prints one color at a time. “As shown” may need more than one color.' : '';
+      if (p && offOf(p)) note.textContent = [note.textContent, offText(offOf(p)) + '. You can still add prints to its queue.'].filter(Boolean).join(' ');
       if (p) err.textContent = '';
     };
     const el = h('fieldset', { 'aria-describedby': 'pr-err' }, h('legend', {}, 'Which printer?'), h('div', { class: 'choices wide' }, list.map((p) => {
       const c = h('input', { type: 'radio', name: 'printer', value: p.id, onchange: look });
       c.checked = p.id === value || list.length === 1;
       const busy = allPrints().some((x) => x.p.printerId === p.id && x.p.status === 'Printing');
-      return h('label', { class: 'choice' }, c, h('span', { class: 'face' }, h('span', {}, p.title, h('span', { class: 'sub' }, p.type + (busy ? ' · printing now' : '')))));
+      return h('label', { class: 'choice' }, c, h('span', { class: 'face' }, h('span', {}, p.title, h('span', { class: 'sub' }, p.type + (busy ? ' · printing now' : '')), offOf(p) ? h('span', { class: 'sub' }, (offOf(p).on ? 'Unavailable' : 'Time off soon')) : null)));
     })), note, err);
     look();
     return { el, get, check: () => { const v = get(); err.textContent = v ? '' : 'Choose a printer.'; if (!v) el.querySelector('input').focus(); return v; } };
@@ -1504,12 +1540,12 @@
     }
     if (f.kind === 'select') { input = h('select', about, f.options.map(([v, t]) => h('option', { value: v }, t))); input.value = f.value || ''; }
     else if (f.kind === 'area') input = h('textarea', { ...about, rows: '3', maxlength: String(f.max || 300), value: f.value || '' });
-    else input = h('input', { ...about, type: f.kind === 'date' || f.kind === 'time' ? f.kind : 'text', inputmode: f.kind === 'number' ? 'decimal' : f.mode, maxlength: f.kind === 'date' ? null : '120', value: f.value == null ? '' : String(f.value) });
+    else input = h('input', { ...about, type: ['date', 'time', 'datetime-local'].includes(f.kind) ? f.kind : 'text', inputmode: f.kind === 'number' ? 'decimal' : f.mode, maxlength: /^date/.test(f.kind || '') ? null : '120', value: f.value == null ? '' : String(f.value) });
     const get = () => (f.kind === 'number' ? readNumber(input.value) : input.value.trim());
     const check = () => {
       const v = get(), num = f.kind === 'number';
       const bad = num && Number.isNaN(v) ? 'Use a number, like 12.5.' : f.need && (v === null || v === '') ? 'Fill this in' + (num && !f.above ? ', or enter 0.' : '.')
-        : num && v !== null && f.above && !(v > 0) ? 'This must be more than 0.' : num && v !== null && f.most != null && v > f.most ? 'The most is ' + f.most + '.' : '';
+        : num && v !== null && f.above && !(v > 0) ? 'This must be more than 0.' : num && v !== null && f.most != null && v > f.most ? 'The most is ' + f.most + '.' : f.test ? f.test(v) : '';
       err.textContent = bad;
       bad ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid');
       return !bad;
@@ -1822,9 +1858,9 @@
     const list = (rows, none) => (rows.length ? h('ul', { class: 'list', role: 'list' }, rows) : h('div', { class: 'empty' }, h('p', {}, none)));
     const old = (t, rows) => (rows.length ? h('section', {}, h('h3', { class: 'group' }, t), list(rows)) : null);
     const b = (text, name, key, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + name, 'data-key': key });
-    const printer = (p) => h('li', { class: 'card flat' }, h('h3', {}, p.title), facts([['Make', p.make], ['Model', p.model], ['Print type', p.type], ['Most copies', p.max], ...(use('costs') ? [['Price', cash(p.price)], ['Expected hours', p.hours], ['Average watts', p.watts]] : [])]),
+    const printer = (p) => h('li', { class: 'card flat' }, h('h3', {}, p.title), facts([['Make', p.make], ['Model', p.model], ['Print type', p.type], ['Most copies', p.max], ...(p.active && offOf(p) ? [['Right now', offOf(p).on ? offText(offOf(p)).slice(p.title.length + 4).replace(/^./, (c) => c.toUpperCase()) : offText(offOf(p)).slice(p.title.length + 9).replace(/^./, (c) => c.toUpperCase())]] : []), ...(use('costs') ? [['Price', cash(p.price)], ['Expected hours', p.hours], ['Average watts', p.watts]] : [])]),
       h('div', { class: 'row' }, b('Edit', p.title, 'pe-' + p.id, () => printerForm(p)),
-        b(p.active ? 'Retire' : 'Bring back', p.title, 'pr-' + p.id, (e) => act(e.currentTarget, 'printer', { ...p, active: !p.active }, p.title + (p.active ? ' is retired.' : ' is back.')))));
+        ...offButtons(p, 'so'), b(p.active ? 'Retire' : 'Bring back', p.title, 'pr-' + p.id, (e) => act(e.currentTarget, 'printer', { ...p, active: !p.active }, p.title + (p.active ? ' is retired.' : ' is back.')))));
     const person = (c) => h('li', { class: 'card flat' }, h('h3', {}, c.name), facts([...(data.googleReady ? [['Sign-in', !c.google ? 'Code' : (c.codeOff ? 'Google' : 'Google or a code') + (c.googleUsed ? '' : ', not used yet')]] : []), ['Contact', [c.email, c.phone].filter(Boolean).join('\n')], ...(use('invoices') ? [['Billing', [c.billingName, c.address].filter(Boolean).join('\n')]] : []), ...(c.waiveMarkup ? [['Markup', 'Waived']] : []), ...(c.taxExempt ? [['Sales tax', 'Exempt']] : [])]),
       h('div', { class: 'row' }, b('Edit', c.name, 'ce-' + c.name, () => clientForm(c)), c.codeOff ? null : b('New code', c.name, 'cc-' + c.name, () => codeDialog(c)),
         b(c.active ? 'Turn off' : 'Turn on', c.name, 'ca-' + c.name, (e) => act(e.currentTarget, 'client', { ...c, active: !c.active }, c.name + (c.active ? ' can no longer sign in.' : ' can sign in again.')))));
@@ -1838,7 +1874,7 @@
     const names = [['calendar', 'Calendar'], ['costs', 'Costs'], ['invoices', 'Invoices'], ['feedback', 'Feedback']].filter(([k]) => use(k)).map((x) => x[1]);
     return screen('Settings', h('p', { class: 'hint' }, 'Tap a section to open it.'),
       data.googleReady ? part('mine', 'Your sign-in', data.me.codeOff ? 'Google' : data.me.google ? data.me.googleUsed ? 'Google or your PIN' : 'PIN. Google not used yet' : 'PIN', box2(facts([['Google', data.me.google || 'Not added yet'], ['PIN', data.me.codeOff ? 'Off' : 'On']]), row(btn('Edit', myForm, '', { 'data-key': 'mysign', 'aria-label': 'Edit, Your sign-in' })))) : null,
-      part('printers', 'Printers', some(on.length, 'printer', 'printers'), row(btn('Add a printer', () => printerForm(), 'main', { 'data-key': 'padd' })), list(on.map(printer), 'No printers yet. Add one so you can queue prints.'), old('Retired', off.map(printer))),
+      part('printers', 'Printers', some(on.length, 'printer', 'printers') + (on.some((m) => offOf(m) && offOf(m).on) ? ', ' + on.filter((m) => offOf(m) && offOf(m).on).length + ' unavailable' : ''), row(btn('Add a printer', () => printerForm(), 'main', { 'data-key': 'padd' })), list(on.map(printer), 'No printers yet. Add one so you can queue prints.'), old('Retired', off.map(printer))),
       part('clients', 'Clients', some(here.length, 'client', 'clients'), row(btn('Add a client', () => clientForm(), 'main', { 'data-key': 'cadd' })), list(here.map(person), 'No clients yet.'), old('Turned off', gone.map(person))),
       part('use', 'What you use', names.length ? names.join(', ') : 'Requests and queue only', box2(facts([['Calendar', use('calendar') ? 'On' : 'Off'], ['Costs', costs ? 'On' : 'Off'], ['Invoices', money2 ? 'On' : 'Off'], ['Feedback', use('feedback') ? 'On' : 'Off']]), h('p', { class: 'hint' }, 'Turning one off hides it. Nothing is deleted.'), row(btn('Edit', useForm, '', { 'data-key': 'use', 'aria-label': 'Edit, What you use' })))),
       use('calendar') ? part('sched', 'Scheduling', quietSet() ? 'Quiet ' + quietText() : 'No quiet time', box2(facts([['Between prints', lasts(gap())], ['Shortest hold', lasts(LEAST)], ['Quiet time', quietText()], ...(quietSet() ? [['Finish by', wall(quietSet().from + quietSet().grace)]] : [])]), row(btn('Edit', gapForm, '', { 'data-key': 'gap', 'aria-label': 'Edit, Scheduling' })))) : null,
@@ -2110,15 +2146,15 @@
     feedback: ['Feedback', ['Give the app 1 to 5 stars, suggest a change, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
     signin: ['Signing in', ['Tap Sign in with Google and choose your own account. It works once the person who runs the printers has added your Google address.', 'If Google says a parent needs to approve, ask yours. That happens with accounts a parent manages.', 'To use a code instead, choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
-    add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
+    add: ['Add', ['If a printer is down for maintenance, a notice says so and until when. You can still ask, and your request waits.', 'Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
-    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
+    queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
     finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
-    settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'Each client signs in with Google, a code, or either one. Choose under Clients, Edit. Only people you list can get in.', 'Your sign-in has your own Google address. Your PIN stays on until Google has worked once.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
+    settings: ['Settings', ['Tap a section to open it.', 'Mark unavailable, under Printers, is for maintenance, repairs or running out of filament. Add a start and an end if you know them. Clients see a notice when they add a request.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'Each client signs in with Google, a code, or either one. Choose under Clients, Edit. Only people you list can get in.', 'Your sign-in has your own Google address. Your PIN stays on until Google has worked once.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
     look: ['Appearance', ['Pick a color theme, including Fantastic, and whether the app is light, dark or matches your phone.', 'There are four text sizes, and a high contrast choice.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
     app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The button beside each title, a letter A with sound waves, reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, More of our apps, and About this app.', 'If you don’t open the app for 30 days, it asks you to sign in again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };

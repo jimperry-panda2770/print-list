@@ -399,3 +399,4 @@ fieldset:has(.modes) { margin-top: 1.5rem; }
 /* Sign in with Google */
 .gbtn { min-height: 44px; display: grid; justify-items: center; color-scheme: light; text-align: center; }
 .or { display: flex; align-items: center; gap: .8rem; margin: .9rem 0; color: var(--soft); } .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.warn[role=note] { margin: 0 0 1rem; } .warn[role=note] p { margin: .25rem 0 0; }

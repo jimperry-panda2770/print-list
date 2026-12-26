@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.0.3',
+  version: '12.1.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -18,6 +18,14 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.1.0', date: 'December 26, 2026', main: 'See when a printer is down for maintenance.', items: [
+      'When you add a request, a notice says if a printer is unavailable, why, and when it should be back.',
+      'You can still ask. Your request waits its turn.'
+    ], admin: [
+      'Mark a printer unavailable in Settings, under Printers. Give a reason, and a start and end if you know them.',
+      'It comes back by itself at the end time, or tap Available again on Queue.',
+      'Scheduling skips the time a printer is unavailable.'
+    ] },
     { version: '12.0.3', date: 'December 26, 2026', main: 'Our other apps are easier to find.', items: [
       'More of our apps is now its own choice in the menu. It opens the list of all our apps.',
       'Credits is now called About this app. It still shows who made it.'
