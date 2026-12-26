@@ -4,8 +4,19 @@
 // This file is public: never put names, codes or prices in it.
 self.APP = {
   id: 'printlist',
-  version: '10.3.0',
+  version: '11.0.0',
   notes: [
+    { version: '11.0.0', date: 'December 25, 2026', items: [
+      'The menu is now at the bottom, in reach of your thumb. More has Refresh and Sign out.',
+      'Each print takes less room. Tap its name to see the details.',
+      'Three dots on a print open its other choices, such as Change and Cancel.',
+      'Your name is larger, and Help and Feedback are icons at the top.',
+      'Filter is a small link next to the title. Nothing was removed.'
+    ], admin: [
+      'Calendar, Finished, Costs, Invoices and Settings are under More. Search is the magnifying glass at the top.',
+      'Queue shows Start printing and Copy number. Schedule and Change printer are under the three dots.',
+      'What fits next, Could start sooner and Quick list are one line each until you tap them.'
+    ] },
     { version: '10.3.0', date: 'December 25, 2026', items: [
       'You can cancel a request after it’s approved or queued, until it starts printing.',
       'Canceled requests stay on your list, marked Canceled, with the reason if there is one.'

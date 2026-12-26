@@ -99,7 +99,7 @@ If `version.js` isn't changed, phones keep the old copy.
 - The website and the script's address are public. They contain no names, codes or requests.
 - The list only opens with a code. Clients see their own requests, and the admin sees everyone's.
 - Ten wrong codes in a row pause new sign-ins for about 15 minutes. Clients and the admin are counted separately, and anyone already signed in is unaffected.
-- On a shared device, untick **Keep me signed in** or tap **Sign out** when you finish.
+- On a shared device, untick **Keep me signed in** or tap **More > Sign out** when you finish.
 - MakerWorld itself is not filtered.
 
 ## If something goes wrong
@@ -113,7 +113,7 @@ If `version.js` isn't changed, phones keep the old copy.
 
 ## Google script changes
 
-Version 10.3.0 needs a script with `stop_` in it, which handles canceling. With an older script, the Cancel buttons for approved and queued prints don't show.
+Version 10.3.0 and later need a script with `stop_` in it, which handles canceling. Version 11.0.0 needs no other script change. With an older script, the Cancel buttons for approved and queued prints don't show.
 
 ## Files
 

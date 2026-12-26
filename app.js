@@ -2,7 +2,7 @@
 (() => {
   // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
   // const VERSION = 11;
-  const APP = self.APP || { version: '10.3.0', notes: [] };
+  const APP = self.APP || { version: '11.0.0', notes: [] };
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -56,7 +56,11 @@
   document.body.append(heard);
   function hear(text) { heard.textContent = ''; setTimeout(() => { heard.textContent = text; }, 60); }
 
-  const SVG = { Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
+  const SVG = { review: 'M4 5h16v11H4zM8 20h8M9 10l2 2l4-4', approved: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12l3 3l5-6', queue: 'M4 6h16M4 12h16M4 18h10', add: 'M12 5v14M5 12h14', more: 'M5 12h.1M12 12h.1M19 12h.1',
+    mine: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3', calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', finished: 'M4 12l6 6L20 6', costs: 'M12 3v18M16.5 7.5c-1-1.3-2.5-1.8-4.5-1.8c-2.6 0-4.3 1.2-4.3 3c0 4.2 9 2.3 9 6.6c0 1.9-1.8 3.1-4.6 3.1c-2.2 0-4-.7-5-2.2', invoices: 'M6 3h12v18l-3-2l-3 2l-3-2l-3 2zM9 8h6M9 12h6',
+    refresh: 'M20 5v5h-5M20 10a8.2 8.2 0 1 0 .3 4', Search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', dots: 'M12 5h.1M12 12h.1M12 19h.1', Help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', Feedback: 'M4 4h16v12h-9l-5 4v-4h-2z',
+    Settings: 'M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7zM12 8.9a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2', 'Sign out': 'M10 4h-5v16h5M10 12h11M17 8l4 4l-4 4',
+    Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
     Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5', Clash: 'M4 8h11M9 16h11M12 4v16', Quiet: 'M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z' };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
@@ -233,7 +237,7 @@
   }
 
   function signIn(message) {
-    $('nav').hidden = true; $('who').replaceChildren();
+    $('nav').hidden = true; $('who').replaceChildren(); document.body.classList.remove('in');
     const problem = h('p', { class: 'problem', role: 'alert', hidden: !message }, message || '');
     const code = h('input', { id: 'code', type: 'password', autocomplete: 'current-password', autocapitalize: 'none', spellcheck: 'false', required: true, 'aria-describedby': 'code-err' });
     const err = h('p', { class: 'err', id: 'code-err' });
@@ -315,17 +319,42 @@
     finished: (i) => i.status === 'Done' || i.status === 'Declined', mine: () => true,
   };
   const opened = new Set(); // "More" sections that are open
+  // The bar at the bottom has the everyday screens. Everything else is under More.
+  const BAR = { Admin: ['review', 'approved', 'queue', 'add'], Client: ['add', 'mine', 'calendar'] };
+  const waitingOn = (key) => (key === 'costs' ? needCost().length : key === 'queue' ? new Set(allPrints().filter((x) => x.p.status !== 'Printed').map((x) => x.p.group)).size
+    : key === 'review' ? data.items.filter(inTab.review).length + newFeedback().length : key === 'approved' ? data.items.filter(inTab.approved).length : 0);
+  function openTab(key) {
+    tab = key; paper = null; draftInvoice = null; F = {}; if (data.me.role !== 'Admin') Q = { text: '', older: null }; filterOpen = false; chosen = ''; show(true);
+  }
   function drawNav() {
-    const nav = $('nav');
+    const nav = $('nav'), admin = data.me.role === 'Admin', bar = tabs().filter(([k]) => BAR[data.me.role].includes(k)).sort((a, b) => BAR[data.me.role].indexOf(a[0]) - BAR[data.me.role].indexOf(b[0]));
+    const at = (key, label, n, fn, on) => h('button', { type: 'button', class: 'spot', 'data-key': 'nav-' + key, 'aria-label': label + (n ? ', ' + n : ''), 'aria-current': on, onclick: fn },
+      h('span', { class: 'pill' }, icon(key), n ? h('b', { 'aria-hidden': 'true' }, String(n)) : null), h('span', {}, label));
     nav.hidden = false;
-    nav.replaceChildren(...tabs().map(([key, label]) => {
-      const n = key === 'costs' ? ' (' + needCost().length + ')' : key === 'queue' ? ' (' + new Set(allPrints().filter((x) => x.p.status !== 'Printed').map((x) => x.p.group)).size + ')'
-        : key === 'review' || key === 'approved' ? ' (' + (data.items.filter(inTab[key]).length + (key === 'review' ? newFeedback().length : 0)) + ')' : '';
-      return btn(label + n, () => { tab = key; paper = null; draftInvoice = null; F = {}; if (data.me.role !== 'Admin') Q = { text: '', older: null }; filterOpen = false; chosen = ''; show(true); }, '', { 'aria-current': tab === key ? 'page' : tab === 'quick' && key === 'approved' ? 'true' : null, 'data-key': 'nav-' + key });
-    }));
-    $('who').replaceChildren(h('span', {}, data.me.name), btn('Help', () => (tab === 'help' ? show(true) : helpDialog(HELP[tab] ? tab : 'app')), '', { 'aria-current': tab === 'help' ? 'page' : null, 'data-key': 'help' }),
-      ...(data.me.role === 'Client' && use('feedback') ? [btn('Feedback' + (unread().length ? ' (' + unread().length + ' new)' : ''), () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, '', { 'aria-current': tab === 'feedback' ? 'page' : null, 'data-key': 'nav-feedback' })] : []),
-      ...(data.me.role === 'Admin' ? [btn('Settings', () => { tab = 'settings'; paper = null; draftInvoice = null; show(true); }, '', { 'aria-current': tab === 'settings' ? 'page' : null, 'data-key': 'nav-settings' })] : []), btn('Sign out', () => { saveDraft(null); signOut(); }));
+    document.body.classList.add('in');
+    nav.replaceChildren(...bar.map(([key, label]) => at(key, label === 'My requests' ? 'Requests' : label, waitingOn(key), () => openTab(key), tab === key ? 'page' : tab === 'quick' && key === 'approved' ? 'true' : null)),
+      at('more', 'More', 0, moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search', 'help', 'feedback'].includes(tab) ? 'true' : null));
+    // Icons to save room. The name of each one is read aloud, and shows when a mouse rests on it.
+    const tool = (name, fn, on, key, extra = '') => h('button', { type: 'button', class: 'tool', 'aria-label': name + extra, title: name + extra, 'aria-current': on ? 'page' : null, 'data-key': key, onclick: fn }, icon(name), extra ? h('span', { class: 'dot-new', 'aria-hidden': 'true' }) : null);
+    const fresh = !admin && use('feedback') ? unread().length : 0;
+    $('who').replaceChildren(h('span', { class: 'me' }, data.me.name), h('div', { class: 'tools' },
+      admin ? tool('Search', () => openTab('search'), tab === 'search', 'nav-search') : null,
+      !admin && use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : null,
+      tool('Help', () => (tab === 'help' ? show(true) : helpDialog(HELP[tab] ? tab : 'app')), tab === 'help', 'help')));
+  }
+  // A list of choices that slides up from the bottom. Each choice closes it first, then does its job.
+  function sheet(title, choices, cls = '') {
+    const list = h('div', { class: 'choose' }, choices);
+    list.addEventListener('click', (e) => { if (e.target.closest('button, a')) { d.picked = true; d.close(); } }, true);
+    const d = dialog(title, list, btn('Close', () => d.close(), 'shut'));
+    d.classList.add('sheet'); if (cls) d.classList.add(cls);
+    d.addEventListener('click', (e) => { if (e.target === d) d.close(); }); // a tap outside it
+    return d;
+  }
+  function moreSheet() {
+    const admin = data.me.role === 'Admin', line = (key, label, fn, n = 0) => h('button', { type: 'button', class: 'btn', 'aria-current': tab === key.toLowerCase() ? 'page' : null, onclick: fn }, icon(key), h('span', {}, label + (n ? ' (' + n + ')' : '')));
+    sheet('More', [...tabs().filter(([k]) => !BAR[data.me.role].includes(k) && k !== 'search').map(([k, label]) => line(k, label, () => openTab(k), waitingOn(k))),
+      admin ? line('Settings', 'Settings', () => openTab('settings')) : null, line('refresh', 'Refresh the list', () => refresh()), line('Sign out', 'Sign out', signOutDialog)].filter(Boolean));
   }
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
@@ -356,8 +385,8 @@
         ? (a, b) => b.updated.localeCompare(a.updated) : tab === 'mine'
           ? (a, b) => b.added.localeCompare(a.added) : (a, b) => a.added.localeCompare(b.added));
       const admin = data.me.role === 'Admin', by = { ...(admin ? { client: (i) => i.person } : {}), ...(tab === 'mine' || tab === 'finished' ? { status: (i) => overall(i).textContent } : {}), date: (i) => localDay(tab === 'finished' ? i.updated : i.added) };
-      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? h('div', { class: 'row bottom-gap' }, btn('Quick list (' + quickRows().length + ')', () => { tab = 'quick'; show(true); }, 'main', { 'data-key': 'toquick' })) : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? h('div', { class: 'row bottom-gap' }, btn('Approve all (' + list.length + ')', () => approveDialog(list), 'main', { 'data-key': 'approveall' })) : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
-      withRefresh(h1);
+      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
+      withTools(h1);
     }
     const back = !moveFocus && was && document.querySelector('[data-key="' + CSS.escape(was) + '"]');
     if (back) back.focus();
@@ -370,11 +399,20 @@
     if (c && c.hex) el.style.backgroundColor = c.hex; else el.classList.add('none');
     return el;
   }
-  function withRefresh(h1) {
-    const bar = h('div', { class: 'bar' });
+  // The title, with Filter as a small link beside it
+  function withTools(h1) {
+    const bar = h('div', { class: 'bar' }), box2 = $('main').querySelector('.filters');
     h1.replaceWith(bar);
-    bar.append(h1, btn('Refresh', () => refresh(), '', { 'data-key': 'refresh' }));
+    bar.append(h1);
+    if (!box2) return;
+    box2.classList.add('led');
+    const link = btn('', () => { box2.open = !box2.open; name(); if (box2.open) { const f = box2.querySelector('select, input'); if (f) f.focus(); } }, 'link', { 'data-key': 'filterlink' });
+    const name = () => { const n = Object.values(F).filter(Boolean).length; link.textContent = 'Filter' + (n ? ' (' + n + ' on)' : ''); link.setAttribute('aria-expanded', String(box2.open)); };
+    box2.addEventListener('change', name); box2.addEventListener('toggle', name); box2.renamed = name; name();
+    bar.append(link);
   }
+  // A row that opens something, in one line
+  const slim = (name, more, fn, key) => h('button', { type: 'button', class: 'slim', onclick: fn, 'data-key': key }, h('strong', {}, name), h('span', { class: 'grow' }, more), h('span', { class: 'go', 'aria-hidden': 'true' }, '\u203a'));
 
   /* ---------- Quick list ---------- */
   const ticked = new Set(); let justDone = []; // rows that are ticked, and prints marked printed here, so they can be undone
@@ -454,7 +492,7 @@
       undone.length ? h('section', {}, h('h2', { class: 'group' }, 'Just marked printed'), h('ul', { class: 'prints', role: 'list' }, undone.map(({ d, i, p }) => h('li', {}, h('span', { class: 'grow' }, i.number + ', ' + i.name + ', ' + copies(p.copies)),
         btn('Undo', async (e) => { const y = window.scrollY, out = await act(e.currentTarget, 'print', { print: d.id, status: d.status, when: d.when, quietOk: d.quietOk }); if (out) { justDone = justDone.filter((x) => x !== d); show(); window.scrollTo(0, y); say(i.name + ' is back on the list.', 'good'); } }, '', { 'aria-label': 'Undo, ' + i.name, 'data-key': 'qu-' + d.id }))))) : null);
     drawBulk();
-    withRefresh(h1);
+    withTools(h1);
     return h1;
   }
 
@@ -636,6 +674,19 @@
         i.status === 'Approved' && (waiting || data.me.role === 'Admin') ? h('span', { class: 'sub' }, [waiting ? waiting + ' in the queue' : '', data.me.role === 'Admin' && rest ? rest + ' left to queue' : ''].filter(Boolean).join(', ')) : null));
   }
 
+  /* Every card: a name, a line or two, and at most two buttons. Tapping the name shows the rest, and the dots hold the other choices. */
+  function tight(o) {
+    const open = opened.has(o.key), id = 'more-' + o.key, menu = o.menu.flat().filter(Boolean);
+    const name = h('button', { type: 'button', class: 'open-card', 'aria-expanded': String(open), 'aria-controls': id, 'data-key': 'open-' + o.key, onclick: () => { open ? opened.delete(o.key) : opened.add(o.key); show(); } }, h('span', {}, o.name), h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    // Red choices go last
+    menu.sort((a, b) => a.classList.contains('danger') - b.classList.contains('danger'));
+    return h('li', { class: 'card tight ' + (o.cls || ''), 'data-item': o.item }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), o.color),
+      h('div', { class: 'card-head' }, h('div', { class: 'grow' }, h(o.level, {}, name), h('p', { class: 'line2' }, o.badge, h('span', {}, o.line.filter(Boolean).join('\u00a0\u00b7 ')))),
+        menu.length ? h('button', { type: 'button', class: 'dots', 'aria-label': 'More for ' + o.name, 'data-key': 'dots-' + o.key, onclick: () => sheet(o.name, menu) }, icon('dots')) : null),
+      o.notes, h('div', { id, hidden: !open }, o.detail), h('div', { class: 'row' }, o.main));
+  }
+  const words = (label, text) => (text ? h('p', { class: 'words' }, label ? h('strong', {}, label + ': ') : null, text) : null);
+
   function card(i, level = 'h2') {
     const parent = data.me.role === 'Admin';
     const key = (k) => ({ 'data-key': k + '-' + i.id });
@@ -645,8 +696,6 @@
     if (parent) fact('For', i.person);
     fact('Quantity', String(i.quantity));
     fact('Color', paint(h('span', { class: 'dot', 'aria-hidden': 'true' }), i.color), i.color);
-    if (i.note) fact('Note', i.note);
-    if (i.parentNote) fact(canceled(i) ? 'Update' : parent ? 'Your reply' : 'Reply', i.parentNote);
     fact('Print number', h('span', { class: 'num' }, i.number));
     if (parent) {
       if (use('calendar') && (i.status === 'Requested' || (i.status === 'Approved' && left(i)))) fact('Print time', i.one ? 'About ' + lasts(i.one) + (i.quantity > 1 ? ' for one copy' : '') : 'Not set');
@@ -665,27 +714,32 @@
     const set = (status, done) => (e) => act(e.currentTarget, 'status', { id: i.id, status }, done);
     const change = btn('Change', () => editDialog(i), '', { ...named('Change'), ...key('change') });
     const review = btn('Back to review', set('Requested', i.name + ' is back in review.'), '', { ...named('Back to review'), ...key('back') });
-    const actions = [];
+    const see = preview(i.link, i.name), fix = fixButton(i), license = licenseButton(i);
+    let main, menu;
     if (parent && i.status === 'Requested') {
-      actions.push(btn('Approve', set('Approved', i.name + ' is approved.'), 'main', { ...named('Approve'), ...key('approve') }),
-        preview(i.link, i.name), fixButton(i), change, licenseButton(i), btn('No thanks', () => declineDialog(i), '', { ...named('No thanks'), ...key('decline') }));
+      main = [btn('Approve', set('Approved', i.name + ' is approved.'), 'main', { ...named('Approve'), ...key('approve') }), see];
+      menu = [fix, change, license, btn('No thanks', () => declineDialog(i), '', { ...named('No thanks'), ...key('decline') })];
     } else if (parent && i.status === 'Approved') {
-      actions.push(btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), preview(i.link, i.name), fixButton(i), change, licenseButton(i), committed(i) ? null : review, stopButton(i, left(i), () => stopDialog(i, { copies: left(i), prints: [], loose: true }), 'ap-' + i.id));
+      main = [btn('Queue', () => queueDialog(i), 'main', { ...named('Queue'), ...key('queue') }), see];
+      menu = [fix, change, license, committed(i) ? null : review, stopButton(i, left(i), () => stopDialog(i, { copies: left(i), prints: [], loose: true }), 'ap-' + i.id)];
     } else if (parent) {
-      actions.push(i.status === 'Done'
-        ? btn('Print again', (e) => act(e.currentTarget, 'again', { id: i.id, newId: newId() }, i.name + ' is approved again.'), '', { ...named('Print again'), ...key('again') }) : review,
-      preview(i.link, i.name), fixButton(i), licenseButton(i), btn('Delete', () => removeDialog(i), 'danger', { ...named('Delete'), ...key('delete') }));
+      main = [i.status === 'Done'
+        ? btn('Print again', (e) => act(e.currentTarget, 'again', { id: i.id, newId: newId() }, i.name + ' is approved again.'), '', { ...named('Print again'), ...key('again') }) : review, see];
+      menu = [fix, license, btn('Delete', () => removeDialog(i), 'danger', { ...named('Delete'), ...key('delete') })];
     } else {
-      actions.push(preview(i.link, i.name), fixButton(i));
-      const open = i.status === 'Approved' ? count(i, 'Queued', 'Scheduled') + left(i) : 0;
-      actions.push(stopButton(i, open, () => stopDialog(i, { copies: open }), 'cl-' + i.id, 'Cancel request'));
-      if (i.status === 'Requested') actions.push(change, btn('Cancel request', () => removeDialog(i), 'danger', { ...named('Cancel request'), ...key('delete') }));
+      const open = i.status === 'Approved' ? count(i, 'Queued', 'Scheduled') + left(i) : 0, going = i.prints.filter((p) => p.status === 'Printing');
+      main = [going.length === 1 ? btn('Mark as printed', (e) => act(e.currentTarget, 'print', { print: going[0].id, status: 'Printed' }, i.name + ' is printed.'), 'main', { ...named('Mark as printed'), 'data-key': 'done-' + going[0].id }) : null, see];
+      menu = [fix, i.status === 'Requested' ? change : null, stopButton(i, open, () => stopDialog(i, { copies: open }), 'cl-' + i.id, 'Cancel request'),
+        i.status === 'Requested' ? btn('Cancel request', () => removeDialog(i), 'danger', { ...named('Cancel request'), ...key('delete') }) : null];
     }
     const lines = parent && i.status === 'Approved' ? i.prints.filter((p) => p.status === 'Failed') : i.prints;
-    return h('li', { class: 'card', 'data-item': i.id }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), i.color),
-      h('div', { class: 'card-head' }, h(level, {}, i.name), overall(i)),
-      h('dl', { class: 'facts' }, facts), i.status === 'Approved' || (i.status === 'Done' && i.quantity > 1) ? progress(i) : null,
-      printLines(i, lines), h('div', { class: 'row' }, actions));
+    const at = ['Printing', 'Scheduled', 'Queued'].map((x) => i.prints.find((p) => p.status === x)).find(Boolean), two = !parent && lines.filter((p) => p.status === 'Printing').length > 1, made = count(i, 'Printed'), started = made || committed(i);
+    return tight({ key: 'i-' + i.id, item: i.id, level, name: i.name, color: i.color, main, menu,
+      line: [parent ? i.person : '', copies(i.quantity), i.color, i.status === 'Approved' && started && i.quantity > 1 ? [made ? made + ' printed' : '', parent && left(i) ? left(i) + ' left to queue' : ''].filter(Boolean).join(', ') : '',
+        !parent && at ? (at.printer ? 'on ' + at.printer : '') : '', !parent && at && at.when ? clock(at.when) : '', parent && i.before && i.status === 'Requested' ? 'printed before' : ''],
+      badge: tab === 'review' || tab === 'approved' ? null : overall(i),
+      notes: [two ? printLines(i, lines) : null, words('Note', i.note), words(canceled(i) ? '' : parent ? 'Your reply' : 'Reply', i.parentNote), lines.some((p) => p.status === 'Failed') && i.status === 'Approved' && left(i) ? h('p', { class: 'words' }, badge('Failed', parent ? 'Print failed, needs queuing again' : 'Failed, will try again')) : null],
+      detail: [h('dl', { class: 'facts' }, facts), i.status === 'Approved' || (i.status === 'Done' && i.quantity > 1) ? progress(i) : null, two ? null : printLines(i, parent ? lines : lines.filter((p) => p.status !== 'Printing'))] });
   }
 
   /* ---------- Print times ---------- */
@@ -793,12 +847,18 @@
     const d = dialog('Move ' + i.name + ' to ' + m.title, h('form', { novalidate: true, oninput: () => { told = false; stop.textContent = ''; }, onsubmit: (e) => { e.preventDefault(); if (!s.when.input.value) { stop.textContent = 'Choose a start time.'; s.when.input.focus(); return; } saveSlot(d, go, i, to, s, i.name + ' is scheduled on ' + m.title + '.'); } },
       h('p', {}, 'It is on ' + p.printer + ' now. Print times can differ between printers, so check the estimate. In Bambu Handy, choose the profile for ' + m.title + '.'), s.el, stop, h('div', { class: 'row' }, go, now, btn('Close', () => d.close()))));
   }
+  // One line that opens in place, and stays open while you work
+  const fold = (key, name, text, ...kids) => h('details', { class: 'drop', open: opened.has(key), ontoggle: (e) => { e.target.open ? opened.add(key) : opened.delete(key); } },
+    h('summary', { class: 'slim', 'data-key': key }, h('strong', {}, name), h('span', { class: 'grow' }, text), h('span', { class: 'go', 'aria-hidden': 'true' }, '\u203a')), ...kids);
   function fitPanel() {
     if (!use('calendar')) return null;
+    let first = '', count2 = 0;
+    const moved = [];
     const rows = data.printers.filter((p) => p.active).map((m) => ({ m, moves: movable(m) })).filter((x) => x.moves.length || waiting(x.m.id).length).map(({ m, moves }) => {
       const o = opening(m.id), best = o.fits[0], out = [h('h3', {}, m.title)], room = Math.floor((o.end - o.t) / MIN);
       out.push(h('p', {}, (o.now ? 'Free now' : 'Free ' + clock(stamp(o.t))) + (o.end === Infinity ? '.' : ', for ' + lasts(room) + '. Then ' + o.why + '.')));
       if (best) {
+        if (!first || (o.now && !first.now)) first = { now: o.now, text: best.i.name + (o.now ? ', now' : ', ' + clock(stamp(o.t))) + ' on ' + m.title };
         const b = (text, k, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + best.i.name, 'data-key': 'fit-' + k + m.id });
         out.push(h('p', { class: 'pick' }, h('strong', {}, 'Best fit: ' + best.i.name), ' for ' + best.i.person + ', about ' + lasts(estOf(best.p)) + '.'),
           o.fits.length > 1 ? h('p', { class: 'hint' }, 'Also fits: ' + o.fits.slice(1).map((x) => x.i.name + ' (' + lasts(estOf(x.p)) + ')').join(', ') + '.') : null,
@@ -809,11 +869,12 @@
           first ? h('div', { class: 'row' }, btn('Schedule', () => scheduleDialog(first.i, first.p, stamp(first.t)), '', { 'aria-label': 'Schedule, ' + first.i.name, 'data-key': 'fit-at' + m.id })) : null);
       }
       if (o.blank) out.push(h('p', { class: 'hint' }, (o.blank === 1 ? '1 queued print has' : o.blank + ' queued prints have') + ' no estimate, so the app can’t tell if ' + (o.blank === 1 ? 'it fits' : 'they fit') + '.'));
-      if (moves.length) out.push(h('h4', {}, 'Could move here'), h('ul', { class: 'prints', role: 'list' }, moves.map((x) => h('li', {}, h('span', { class: 'grow' }, h('strong', {}, x.i.name + batchOf(x)), ', about ' + lasts(estOf(x.p)) + '. Could start ' + (x.here - Date.now() <= 5 * MIN ? 'now' : clock(stamp(x.here))) + ' instead of ' + clock(stamp(x.there)) + ' on ' + x.p.printer + '.'),
-        btn('Move', () => moveDialog(x.i, x.p, m, x.here), '', { 'aria-label': 'Move ' + x.i.name + batchOf(x) + ' to ' + m.title, 'data-key': 'mv-' + x.p.id })))));
+      if (moves.length) { count2 += moves.length; moved.push(h('li', { class: 'sub-box' }, h('h3', {}, 'To ' + m.title), h('ul', { class: 'prints', role: 'list' }, moves.map((x) => h('li', {}, h('span', { class: 'grow' }, h('strong', {}, x.i.name + batchOf(x)), ', about ' + lasts(estOf(x.p)) + '. Could start ' + (x.here - Date.now() <= 5 * MIN ? 'now' : clock(stamp(x.here))) + ' instead of ' + clock(stamp(x.there)) + ' on ' + x.p.printer + '.'),
+        btn('Move', () => moveDialog(x.i, x.p, m, x.here), '', { 'aria-label': 'Move ' + x.i.name + batchOf(x) + ' to ' + m.title, 'data-key': 'mv-' + x.p.id })))))); }
       return h('li', { class: 'sub-box' }, out);
     });
-    return rows.length ? h('section', { 'aria-labelledby': 'fit' }, h('h2', { class: 'group', id: 'fit' }, 'What fits next'), h('ul', { class: 'list fit', role: 'list' }, rows)) : null;
+    return rows.length ? h('div', { class: 'folds' }, fold('fit', 'What fits next', first ? first.text : 'Nothing right now', h('ul', { class: 'list fit', role: 'list' }, rows)),
+      count2 ? fold('moves', 'Could start sooner', count2 + (count2 === 1 ? ' print, on another printer' : ' prints, on another printer'), h('ul', { class: 'list fit', role: 'list' }, moved)) : null) : null;
   }
 
   function timeFields(mins, legend, hint) {
@@ -921,7 +982,7 @@
       return list.length ? h('section', { 'aria-labelledby': 'g-' + s }, h('h2', { class: 'group ' + s, id: 'g-' + s }, icon(s), s + ' (' + list.length + ')'),
         h('ul', { class: 'list', role: 'list' }, list.map((x) => printCard(x.i, x.p)))) : null;
     }) : h('div', { class: 'empty' }, h('p', {}, 'The queue is empty. Open Approved and tap Queue to add a print.')))));
-    withRefresh(h1);
+    withTools(h1);
     return h1;
   }
 
@@ -943,34 +1004,41 @@
     if (many) fact('Batch', nth + ' of ' + group.length + ', ' + copies(p.copies));
     fact('Copies', total + (i.quantity > total ? ' of ' + i.quantity : '') + (many ? ' in all' : ''));
     fact('Color', paint(h('span', { class: 'dot', 'aria-hidden': 'true' }), i.color), i.color);
-    if (i.note) fact('Note', i.note);
     fact('Print number', h('span', { class: 'num' }, i.number));
 
     const printing = p.status === 'Printing', which = many ? ' batch ' + nth : '';
-    const number = b('Copy number', 'copy', () => copy(i), printing || !p.printerId ? '' : 'main');
-    const start = b(many ? 'Start batch ' + nth : 'Start printing', 'start', (e) => startPrint(e.currentTarget, i, p));
+    const number = b('Copy number', 'copy', () => copy(i));
+    const start = b(many ? 'Start batch ' + nth : 'Start printing', 'start', (e) => startPrint(e.currentTarget, i, p), 'main');
     const one = b(many ? 'Mark batch printed' : 'Mark printed', 'done', (e) => markPrinted(e.currentTarget, i, [p]), printing ? 'main' : '');
     const printer = (cls) => b(p.printer ? 'Change printer' : 'Choose printer', 'move', () => printerDialog(i, p, ids(open)), cls);
-    const main = [], more = [preview(i.link, i.name), fixButton(i)];
+    const time = !use('calendar') || !p.printerId || printing ? null : p.status === 'Scheduled' ? b('Change time', 'time', () => scheduleDialog(i, p)) : b('Schedule' + which, 'sched', () => scheduleDialog(i, p));
+    const trouble = hit || intoQuiet(p), see = preview(i.link, i.name), menu = [];
+    let main = [see];
     if (open.length) {
-      if (!p.printerId) main.push(printer('main'), one);
-      else if (printing) main.push(one, b(many ? 'Batch failed' : 'Print failed', 'fail', () => failDialog(i, p), 'danger'));
-      else main.push(number, start, !use('calendar') ? null : p.status === 'Scheduled' ? b('Change time', 'time', () => scheduleDialog(i, p)) : b('Schedule' + which, 'sched', () => scheduleDialog(i, p)));
-      if (open.length > 1) main.push(b('Mark all printed', 'all', (e) => markPrinted(e.currentTarget, i, open)));
-      if (printing || !p.printerId) main.push(number);
-      main.push(stopButton(i, open.length, () => stopDialog(i, { copies: open.reduce((n, x) => n + x.copies, 0), prints: ids(open), printer: p.printer, printing: open.some((x) => x.status === 'Printing') }), 'q-' + p.group));
-      if (p.printerId) more.push(printer(''));
-      more.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')));
+      // Two buttons: the next step, and the one most often used with it. A print with a problem offers the fix instead.
+      main = !p.printerId ? [printer('main'), number] : printing ? [one, b(many ? 'Batch failed' : 'Print failed', 'fail', () => failDialog(i, p), 'danger')] : [start, trouble && time ? time : number];
+      if (!main.includes(number)) menu.push(number);
+      if (time && !main.includes(time)) menu.push(time);
+      if (!p.printerId) menu.push(one);
+      if (open.length > 1) menu.push(b('Mark all printed', 'all', (e) => markPrinted(e.currentTarget, i, open)));
+      menu.push(see);
+      if (p.printerId) menu.push(printer(''));
     }
-    if (p.printerId && (p.status === 'Queued' || p.status === 'Scheduled') && others(p.printerId).length) more.push(b('Printers that work', 'suit', () => suitDialog(i, p, ids(open))));
-    if (use('calendar') && (p.status === 'Queued' || p.status === 'Printing')) more.push(b(est ? 'Change estimate' : 'Add estimate', 'est', () => estimateDialog(i, p)));
-    if (!many) more.push(b('Change status', 'st', () => statusDialog(i, p)));
+    if (p.printerId && (p.status === 'Queued' || p.status === 'Scheduled') && others(p.printerId).length) menu.push(b('Printers that work', 'suit', () => suitDialog(i, p, ids(open))));
+    if (use('calendar') && (p.status === 'Queued' || p.status === 'Printing')) menu.push(b(est ? 'Change estimate' : 'Add estimate', 'est', () => estimateDialog(i, p)));
+    menu.push(fixButton(i));
+    if (!many) menu.push(b('Change status', 'st', () => statusDialog(i, p)));
+    if (open.length) menu.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')),
+      stopButton(i, open.length, () => stopDialog(i, { copies: open.reduce((n, x) => n + x.copies, 0), prints: ids(open), printer: p.printer, printing: open.some((x) => x.status === 'Printing') }), 'q-' + p.group));
     const lines = many ? h('ol', { class: 'prints', role: 'list', 'aria-label': 'Batches' }, group.map((x, n) => h('li', {}, badge(x.status), h('span', { class: 'grow' }, 'Batch ' + (n + 1) + ', ' + copies(x.copies)),
       btn('Change', () => statusDialog(i, x), '', { 'aria-label': 'Change status of batch ' + (n + 1) + ', ' + i.name, 'data-key': 'st-' + x.id })))) : null;
-    return h('li', { class: 'card st ' + p.status, 'data-item': i.id }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), i.color),
-      h('div', { class: 'card-head' }, h('h3', {}, i.name), badge(p.status)), h('dl', { class: 'facts' }, facts), hit ? h('p', { class: 'warn' }, h('strong', {}, 'Time conflict. '), inWay(hit) + '. Change one of the times.') : intoQuiet(p) ? h('p', { class: 'warn' }, h('strong', {}, 'In quiet time. '), 'Quiet time is ' + quietText() + '. Tap Change time to move it or allow it.') : null, isPick(p) ? h('p', { class: 'pick' }, h('strong', {}, 'Best fit for the next opening')) : null, lines, main.length ? h('div', { class: 'row' }, main) : null,
-      h('details', { class: 'more', open: opened.has(p.group), ontoggle: (e) => { e.target.open ? opened.add(p.group) : opened.delete(p.group); } },
-        h('summary', { class: 'btn', 'aria-label': 'More options, ' + i.name, ...key('more') }, 'More options'), h('div', { class: 'row' }, more)));
+    return tight({ key: 'q-' + p.group, item: i.id, level: 'h3', name: i.name, color: i.color, cls: 'st ' + p.status, main, menu,
+      line: [i.person, many ? 'batch ' + nth + ' of ' + group.length + ', ' + copies(p.copies) : copies(total), i.color, p.printer || 'no printer yet',
+        p.status === 'Scheduled' ? (p.when ? clock(p.when) : 'no time set') : printing && est ? (at.over ? 'past its estimate' : 'done about ' + until(Date.now(), at.end)) : p.status !== 'Printed' && est ? lasts(est) : ''],
+      badge: tab === 'queue' ? null : badge(p.status), // the queue is already grouped by status
+      notes: [hit ? h('p', { class: 'warn' }, h('strong', {}, 'Time conflict. '), inWay(hit) + '. Change one of the times.') : intoQuiet(p) ? h('p', { class: 'warn' }, h('strong', {}, 'In quiet time. '), 'Quiet time is ' + quietText() + '. Tap Change time to move it or allow it.') : null,
+        isPick(p) ? h('p', { class: 'pick' }, h('strong', {}, 'Best fit for the next opening')) : null, words('Note', i.note)],
+      detail: [h('dl', { class: 'facts' }, facts), lines] });
   }
 
   // Saves the status, then opens the cost form for what was just printed
@@ -1125,6 +1193,7 @@
     const d = h('dialog', { 'aria-labelledby': 'dlg-title' }, h('h2', { id: 'dlg-title' }, title), ...kids);
     d.addEventListener('close', () => {
       d.remove();
+      if (d.picked) return; // a choice was made in a menu, and it takes over from here
       if (data && tab !== 'add') show(); // the list may have changed while this was open
       const again = from && document.querySelector('[data-key="' + CSS.escape(from) + '"]');
       if (again) again.focus(); else if (data) { const t = document.querySelector('h1'); if (t) t.focus(); }
@@ -1565,7 +1634,7 @@
       return [h('h2', { class: 'group' }, 'Needs cost (' + a.length + ')'), a.length ? h('ul', { class: 'list', role: 'list' }, a.map((x) => line(x, false))) : h('div', { class: 'empty' }, h('p', {}, on ? 'None here.' : 'Every printed item has a cost.')),
         b.length ? h('section', {}, h('div', { class: 'bar' }, h('h2', {}, 'Finalized (' + b.length + ')'), btn('Download (CSV)', () => save(b), '', { 'aria-label': 'Download (CSV), finalized costs', 'data-key': 'csv' })), h('ul', { class: 'list', role: 'list' }, b.map((x) => line(x, true)))) : null];
     }));
-    withRefresh(h1);
+    withTools(h1);
     return h1;
   }
 
@@ -1592,7 +1661,7 @@
         h('div', { class: 'top-gap' }, btn('Download (CSV)', () => csv('invoices', [['Number', 'Client', 'Created', 'Status', 'Practice only', 'Prints', 'Discount', 'Extra charge', 'Subtotal', 'Sales tax', 'Total', 'Total due', 'Due date', 'Paid on', 'Paid with'],
           ...list.map((v) => { const d = v.details; return [v.number, v.client, v.created, v.status, d.real ? 'No' : 'Yes', d.lines.length, two(d.discount || 0), two(d.extra || 0), two(d.subtotal || 0), two(d.tax || 0), two(d.total || 0), two(d.real && v.status === 'Unpaid' ? d.total : 0), d.due, v.paidOn, v.paidWith]; })]), '', { 'aria-label': 'Download (CSV), invoices', 'data-key': 'csv' }))]
         : h('div', { class: 'empty' }, h('p', {}, 'No invoices yet.')))));
-    withRefresh(h1);
+    withTools(h1);
     return h1;
   }
   function voidDialog(x) {
@@ -1824,6 +1893,12 @@
       actIn(d, go, 'status', { id: i.id, status: 'Declined', parentNote: why.input.value }, i.name + ' was declined.');
     } }, why.el, h('div', { class: 'row' }, go, btn('Keep it', () => d.close()))));
   }
+  // The icon is easy to tap by accident, so this asks first
+  function signOutDialog() {
+    const d = dialog('Sign out?', h('p', {}, 'You’ll need your ' + (data.me.role === 'Admin' ? 'PIN' : 'code') + ' to sign in again.' + (draft && (draft.link || draft.note) ? ' The print you started adding will be cleared.' : '')),
+      h('div', { class: 'row' }, btn('Stay signed in', () => d.close(), 'main'), btn('Sign out', () => { saveDraft(null); signOut(); })));
+  }
+
   /* ---------- Canceling copies that aren't printed yet ---------- */
   const stopButton = (i, n, fn, key, text = 'Cancel') => (data.canStop && n ? btn(text, fn, 'danger', { 'aria-label': text + ', ' + i.name, 'data-key': 'stop-' + key }) : null);
   // what: copies to cancel, and for the admin which prints they are, or loose for copies not on a printer yet
@@ -1873,7 +1948,7 @@
   const KINDS = { client: ['Client', 'Everyone'], status: ['Status', 'Any status'], printer: ['Printer', 'All printers'] };
   // all: the records. of: how to read each kind from a record. draw: turns the matching records into elements.
   function filtered(all, of, dates, unit, draw) {
-    const box = h('div', { class: 'results' }), clear = btn('Clear filters', () => { F = {}; form.querySelectorAll('select, input').forEach((x) => { x.value = ''; }); look(); form.closest('details').querySelector('summary').focus(); });
+    const box = h('div', { class: 'results' }), clear = btn('Clear filters', () => { F = {}; form.querySelectorAll('select, input').forEach((x) => { x.value = ''; }); look(); const box2 = form.closest('details'); if (box2.renamed) box2.renamed(); const link = document.querySelector('[data-key="filterlink"]'); if (link) link.focus(); });
     const found = h('p', { role: 'status' });
     const day2 = of.date || (() => ''), fits = (x) => Object.keys(KINDS).every((k) => !of[k] || !F[k] || of[k](x) === F[k]) && (!F.from || (day2(x) && day2(x) >= F.from)) && (!F.to || (day2(x) && day2(x) <= F.to));
     const change = (k) => (e) => { F[k] = e.target.value; look(); };
@@ -1954,7 +2029,7 @@
       h('div', { class: 'monthbar' }, btn('‹', () => flip(-1), '', { 'aria-label': 'Previous month', 'data-key': 'prev' }), h('h2', {}, monthName(month)), btn('›', () => flip(1), '', { 'aria-label': 'Next month', 'data-key': 'next' }),
         month === data.today.slice(0, 7) ? null : btn('This month', () => flip(0), '', { 'data-key': 'now' })),
       ...filtered(all, { ...(admin ? { client: (x) => x.i.person } : {}), status: (x) => (KIND_TEXT[kind(x.p)] || x.p.status), printer: (x) => x.p.printer || '' }, '', 'prints', draw));
-    withRefresh(h1);
+    withTools(h1);
     return h1;
   }
   function grid(on, admin) {
@@ -1979,17 +2054,17 @@
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
     feedback: ['Feedback', ['Use this to suggest a change to the app, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
-    mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap Fix name to give it its real name.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
+    mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
-    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Change lets you fix the quantity, color or name first.', '“Fix name” shows on requests that came in as just a number. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. Older feedback is in Settings.']],
-    approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
-    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved under More options.', 'What fits next shows each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could move here lists prints on another printer that would start sooner on this one. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'More options has printer changes, Preview and moving a print back.']],
+    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. Older feedback is in Settings, under More.']],
+    approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
+    queue: ['Queue', ['Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
     finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    app: ['Using the app', ['Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh does it now.']],
+    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
   const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
   function helpDialog(k) {
@@ -2013,12 +2088,14 @@
   const TOUR = {
     Client: [
       ['Ask for a 3D print in seconds', () => [para('Find something you like on MakerWorld and send it here.'), ul('No need to text links or explain which one you meant.', 'You can see where your print is at any time.', 'Only you and the person printing see your requests.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom switch screens. More has Refresh and Sign out.'), para('Each request shows the basics. Tap its name for the details, or the three dots to change or cancel it.')]],
       ['1. Share a model', () => [para('Add has a button that opens MakerWorld. When you find a model, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
       ['2. Say what you want', () => [para('Choose how many and what color, and add a note if you need to. Then tap Send request.')]],
       ['3. Follow along', () => [para('My requests shows each step, from review to printed. ' + (use('calendar') ? 'Calendar shows when your prints are planned.' : '')), use('feedback') ? para('Have an idea for the app? Tap Feedback at the top.') : null]],
     ],
     Admin: [
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Settings and Sign out.'), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Copy the print number into Bambu Handy to start it.')]],
       ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. The calendar shows it all by day.')], 'calendar'],
@@ -2027,7 +2104,9 @@
   };
   // Leaves out cards about parts that are switched off, then numbers the rest
   const tourCards = () => { let n = 0; return TOUR[data.me.role].filter((c) => !c[2] || use(c[2])).map(([t, body]) => [t.replace(/^\d+/, () => ++n), body]); };
-  const tourKey = () => 'tour.' + data.me.role + '.' + data.me.name;
+  // A new number here shows the walkthrough once more after an update that moves things around
+  const oldTour = () => 'tour.' + data.me.role + '.' + data.me.name;
+  const tourKey = () => 'tour11.' + data.me.role + '.' + data.me.name;
   // One dialog whose contents change from step to step
   function steps(title) {
     const d = dialog(title); d.classList.add('steps');
@@ -2153,7 +2232,7 @@
       going = true; e.currentTarget.textContent = 'Updating…'; e.currentTarget.setAttribute('aria-disabled', 'true'); ready.worker.postMessage('update');
       setTimeout(() => location.reload(), 6000); // in case the phone never says it switched
     }, 'main'), btn('Later', () => d.close())]
-      : [btn(kind === 'done' ? 'Got it' : 'Close', () => d.close(), 'main'), kind === 'all' ? btn('Check for updates', () => checkUpdate(told)) : null];
+      : [btn(kind === 'done' ? 'Got it' : 'Close', () => { d.close(); if (kind === 'done') setTimeout(welcome); }, 'main'), kind === 'all' ? btn('Check for updates', () => checkUpdate(told)) : null];
     const d = dialog(kind === 'ready' ? 'An update is ready' : 'What’s new',
       h('p', {}, kind === 'ready' ? 'Your requests and sign-in stay just as they are.' : 'You have version ' + APP.version + '.'),
       unsent ? h('p', { class: 'warn' }, 'Finish what you’re typing first. It isn’t saved yet.') : null,
@@ -2212,7 +2291,8 @@
   // Neither opens on top of a link that was just shared.
   function welcome() {
     if (!data || draft || document.querySelector('dialog[open]')) return;
-    if (!box.get(localStorage, tourKey())) { box.set(localStorage, 'ver', APP.version); tour(0); } else if (box.get(localStorage, 'ver') !== APP.version) news('done');
+    const toured = box.get(localStorage, tourKey()), old = box.get(localStorage, 'ver') !== APP.version;
+    if (!toured && !box.get(localStorage, oldTour())) { box.set(localStorage, 'ver', APP.version); tour(0); } else if (old) news('done'); else if (!toured) tour(0);
   }
 
   /* ---------- Start ---------- */
