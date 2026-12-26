@@ -13,10 +13,12 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="kit.css">
 <script src="theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the list</a>
+<div id="update" role="status"></div>
 <header class="top">
   <div class="wrap top-row">
     <p class="brand">Print List</p>
@@ -28,9 +30,13 @@
   <h1>Loading</h1>
   <noscript><p>This app needs JavaScript turned on.</p></noscript>
 </main>
+<dialog id="ksheet" aria-labelledby="sheet-title"></dialog>
+<div id="ktoast" role="status" aria-live="polite"></div>
+<div id="ksay" class="sr" role="status" aria-live="assertive"></div>
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="version.js"></script>
+<script src="kit.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

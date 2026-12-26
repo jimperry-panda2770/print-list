@@ -3,12 +3,12 @@
 self.LOOK = (() => {
   'use strict';
   const KEY = 'printlist.look', root = document.documentElement, night = matchMedia('(prefers-color-scheme: dark)');
-  const LOOKS = ['workshop', 'ocean', 'sunset', 'grape', 'graphite', 'fantastic'], MODES = ['auto', 'light', 'dark'];
-  const clean = (x) => ({ look: x && LOOKS.includes(x.look) ? x.look : 'workshop', mode: x && MODES.includes(x.mode) ? x.mode : 'auto' });
+  const LOOKS = ['workshop', 'ocean', 'sunset', 'grape', 'graphite', 'fantastic'], MODES = ['auto', 'light', 'dark'], TEXTS = ['normal', 'large', 'xl', 'xxl'];
+  const clean = (x) => ({ look: x && LOOKS.includes(x.look) ? x.look : 'workshop', mode: x && MODES.includes(x.mode) ? x.mode : 'auto', text: x && TEXTS.includes(x.text) ? x.text : 'normal', contrast: !!x && x.contrast === 'high' ? 'high' : 'normal' });
   let now;
   try { now = clean(JSON.parse(localStorage.getItem(KEY))); } catch { now = clean(); }
   function draw() {
-    root.dataset.look = now.look;
+    root.dataset.look = now.look; root.dataset.text = now.text; root.dataset.contrast = now.contrast;
     root.toggleAttribute('data-dark', now.mode === 'dark' || (now.mode === 'auto' && night.matches));
     const bar = document.querySelector('meta[name="theme-color"]'), top = getComputedStyle(root).getPropertyValue('--top').trim();
     if (bar && top) bar.content = top;

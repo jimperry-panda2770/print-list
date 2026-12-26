@@ -1,11 +1,32 @@
 // The ONE file to change for every update: raise "version" and add a note at the TOP of the list.
-// People see the newest notes when an update is ready, and the whole list under Help.
+// "main" is the one line everyone sees first when an update is ready. The whole list is under More, in What's new.
 // "items" are for everyone. "admin" is shown only to the admin, so clients aren't told about costs or invoices.
 // This file is public: never put names, codes or prices in it.
 self.APP = {
-  id: 'printlist',
-  version: '11.2.0',
+  id: 'print-list',
+  name: 'Print List',
+  version: '11.3.0',
+  url: 'https://jimperry-panda2770.github.io/print-list/',
+  // The address that receives feedback. It can only add feedback, never show it.
+  inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
+  // The page that lists our public apps. Credits links to it.
+  more: 'https://jimperry-panda2770.github.io/app-list/',
+  thanks: 'With thanks to MakerWorld and the designers who share their models there. Print List isn\u2019t connected to MakerWorld or Bambu Lab.',
+  // Things an update needs the admin to do. The admin sees them when the app opens. Add a url and a name for its button (open) if there's a page to go to.
+  tasks: [
+    { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
+  ],
   notes: [
+    { version: '11.3.0', date: 'December 26, 2026', main: 'Star ratings, searchable Help and read aloud.', items: [
+      'Give the app 1 to 5 stars, with or without a message, from the speech bubble at the top.',
+      'Help has a search box that looks through past updates too, and shows the version at the top.',
+      'The speaker button reads the screen aloud.',
+      'Four text sizes and high contrast, under More, in Appearance.',
+      'The update message is shorter. It shows your version, the new one and the main change.',
+      'If you don’t open the app for 30 days, it asks for your code again.'
+    ], admin: [
+      'If an update needs you to do something, a card shows the steps when you open the app.'
+    ] },
     { version: '11.2.0', date: 'December 26, 2026', items: [
       'Pick your own color theme: Workshop, Ocean, Sunset, Grape, Graphite or Fantastic. It’s under More, in Appearance.',
       'Choose light, dark, or match your phone.',

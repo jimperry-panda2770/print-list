@@ -1,8 +1,7 @@
 'use strict';
 (() => {
-  // The version and update notes are in version.js. Version 10 looks for the next line to notice this update:
-  // const VERSION = 11;
-  const APP = self.APP || { version: '11.2.0', notes: [] };
+  // The version and update notes are in version.js. Feedback, updates, Help search and read aloud are in kit.js.
+  const APP = self.APP;
   if (window.top !== window.self) { document.body.textContent = 'Open Print List in its own tab.'; return; }
 
   /* ---------- Small helpers ---------- */
@@ -120,6 +119,8 @@
   const preview = (url, name) => h('a', { class: 'btn', href: safeLink(url), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Preview ' + name + ' on MakerWorld (opens separately)' }, 'Preview');
 
   /* ---------- State ---------- */
+  const REST = 30; // days without opening the app before it asks people to sign in again
+  if (Kit.unused(REST)) { box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null); }
   let token = box.get(sessionStorage, 'token') || box.get(localStorage, 'token');
   let data = null, tab = null, paper = null, draftInvoice = null, busy = false, lastJson = '', lastProblem = '';
   let draft = box.get(sessionStorage, 'draft') || null;
@@ -160,18 +161,19 @@
     return out;
   }
   function take(out) {
-    if (out.version > 7) { checkUpdate(); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
+    if (out.version > 7) { if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {}); throw Object.assign(new Error('This page is out of date. Tap Update now when it appears, or close the app and open it again.'), { code: 'old' }); }
     if (out.version !== 7) throw Object.assign(new Error('The website is newer than your Google script. Paste in the new script, then deploy it as a new version.'), { code: 'old' });
     const first = (c) => (c.name === 'As shown' ? 0 : c.name === 'Any color' ? 1 : 2);
     data = { me: out.me, canStop: out.canStop === true, use: out.use, feedback: out.feedback, older: out.older, items: out.items, printers: out.printers, printTypes: out.printTypes, limits: out.limits,
       today: out.today, settings: out.settings, licenses: out.licenses, memberships: out.memberships, clients: out.clients, invoices: out.invoices,
       colors: out.colors.slice().sort((a, b) => first(a) - first(b)) };
-    lastJson = JSON.stringify(data);
+    lastJson = JSON.stringify(data); self.ROLE = data.me.role === 'Admin' ? 'admin' : 'user';
     const own = box.get(localStorage, lookKey()), on = LOOK.get();
-    if (!own) { if (box.get(localStorage, 'lookFor') !== lookKey() && box.get(localStorage, 'lookFor')) LOOK.set({ look: 'workshop', mode: 'auto' }); } else if (own.look !== on.look || own.mode !== on.mode) LOOK.set(own);
+    if (!own) { if (box.get(localStorage, 'lookFor') !== lookKey() && box.get(localStorage, 'lookFor')) LOOK.set({ look: 'workshop', mode: 'auto', text: 'normal', contrast: 'normal' }); } else if (['look', 'mode', 'text', 'contrast'].some((k) => own[k] && own[k] !== on[k])) LOOK.set(own);
     box.set(localStorage, 'lookFor', lookKey());
   }
   function signOut(message) {
+    self.ROLE = '';
     note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
     box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null);
     cover.off();
@@ -280,7 +282,7 @@
       h('fieldset', {}, h('legend', {}, 'Who is this?'), h('div', { class: 'choices' }, pick('Client', 'Client', true), pick('Admin', 'Admin', false))),
       h('div', { class: 'field' }, codeLabel, h('div', { class: 'row' }, code, see), err),
       h('label', { class: 'check' }, keep, 'Keep me signed in on this device'),
-      h('div', { class: 'row' }, go, btn('Help', () => helpDialog('signin'), '', { 'data-key': 'help' }), installed() ? null : btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })));
+      h('div', { class: 'row' }, go, btn('Help', helpSheet, '', { 'data-key': 'help' }), installed() ? null : btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })));
     screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, form).focus();
   }
 
@@ -336,14 +338,14 @@
     nav.hidden = false;
     document.body.classList.add('in');
     nav.replaceChildren(...bar.map(([key, label]) => at(key, label === 'My requests' ? 'Requests' : label, waitingOn(key), () => openTab(key), tab === key ? 'page' : tab === 'quick' && key === 'approved' ? 'true' : null)),
-      at('more', 'More', 0, moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search', 'help', 'feedback'].includes(tab) ? 'true' : null));
+      at('more', 'More', 0, moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search', 'feedback'].includes(tab) ? 'true' : null));
     // Icons to save room. The name of each one is read aloud, and shows when a mouse rests on it.
     const tool = (name, fn, on, key, extra = '') => h('button', { type: 'button', class: 'tool', 'aria-label': name + extra, title: name + extra, 'aria-current': on ? 'page' : null, 'data-key': key, onclick: fn }, icon(name), extra ? h('span', { class: 'dot-new', 'aria-hidden': 'true' }) : null);
     const fresh = !use('feedback') ? 0 : admin ? newFeedback().length : unread().length;
     $('who').replaceChildren(h('span', { class: 'me' }, data.me.name), h('div', { class: 'tools' },
       admin ? tool('Search', () => openTab('search'), tab === 'search', 'nav-search') : null,
-      use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : null,
-      tool('Help', () => (tab === 'help' ? show(true) : helpDialog(tab === 'feedback' && admin ? 'adminnotes' : HELP[tab] ? tab : 'app')), tab === 'help', 'help')));
+      use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : tool('Feedback', () => Kit.ACTIONS.feedback(), false, 'nav-feedback'),
+      tool('Help', helpSheet, false, 'help')));
   }
   // A list of choices that slides up from the bottom. Each choice closes it first, then does its job.
   function sheet(title, choices, cls = '') {
@@ -355,21 +357,23 @@
     return d;
   }
   function moreSheet() {
-    const admin = data.me.role === 'Admin', line = (key, label, fn, n = 0) => h('button', { type: 'button', class: 'btn', 'aria-current': tab === key.toLowerCase() ? 'page' : null, onclick: fn }, icon(key), h('span', {}, label + (n ? ' (' + n + ')' : '')));
-    sheet('More', [...tabs().filter(([k]) => !BAR[data.me.role].includes(k) && k !== 'search').map(([k, label]) => line(k, label, () => openTab(k), waitingOn(k))),
-      line('look', 'Appearance', () => openTab('look')), admin ? line('Settings', 'Settings', () => openTab('settings')) : null, line('refresh', 'Refresh the list', () => refresh()), line('Sign out', 'Sign out', signOutDialog)].filter(Boolean));
+    const admin = data.me.role === 'Admin', n = (k) => (waitingOn(k) ? waitingOn(k) + ' waiting' : ''), todo = Kit.openTasks().length;
+    const line = (pic, label, act, fn, now = '') => { if (fn) Kit.ACTIONS[act] = () => { Kit.close(); fn(); }; return Kit.row(pic, label, act, now); };
+    Kit.open('More', '<div class="menu">' + [...tabs().filter(([k]) => !BAR[data.me.role].includes(k) && k !== 'search').map(([k, label]) => line(k, label, 'go-' + k, () => openTab(k), n(k))),
+      admin ? line('Settings', 'Settings', 'go-settings', () => openTab('settings')) : '', admin ? line('review', 'For you to do', 'tasks', null, todo ? todo + ' waiting' : 'Nothing') : '',
+      line('look', 'Appearance', 'go-look', () => openTab('look'), LOOKS[LOOK.get().look][0]), line('news', 'What’s new', 'news', null, APP.version), line('star', 'Credits', 'credits'),
+      line('refresh', 'Refresh the list', 'go-refresh', () => refresh()), line('Sign out', 'Sign out', 'go-out', signOutDialog)].join('') + '</div>');
   }
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
   function show(moveFocus) {
-    if (!tabs().some(([k]) => k === tab) && tab !== 'help' && tab !== 'look' && !(tab === 'feedback' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
+    if (!tabs().some(([k]) => k === tab) && tab !== 'look' && !(tab === 'feedback' && use('feedback')) && !((tab === 'settings' || tab === 'quick') && data.me.role === 'Admin')) tab = data.me.role === 'Admin' ? 'review' : 'mine';
     const was = document.activeElement && document.activeElement.getAttribute('data-key');
     const inMain = $('main').contains(document.activeElement);
     drawNav();
     let h1;
     if (tab === 'add') h1 = addScreen();
     else if (tab === 'settings') h1 = settingsScreen();
-    else if (tab === 'help') h1 = helpScreen();
     else if (tab === 'feedback') h1 = feedbackScreen();
     else if (tab === 'look') h1 = lookScreen();
     else if (tab === 'calendar') h1 = calendarScreen();
@@ -392,6 +396,7 @@
       h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
       withTools(h1);
     }
+    titled(h1);
     const back = !moveFocus && was && document.querySelector('[data-key="' + CSS.escape(was) + '"]');
     if (back) back.focus();
     else if (moveFocus || inMain) h1.focus();
@@ -402,6 +407,15 @@
     const c = data.colors.find((x) => x.name === colorName);
     if (c && c.hex) el.style.backgroundColor = c.hex; else el.classList.add('none');
     return el;
+  }
+  // The title, with the button that reads the screen aloud. The admin's list of things to do goes above it.
+  const make = (html) => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
+  function titled(h1) {
+    let bar = h1.closest('.bar');
+    if (!bar) { bar = h('div', { class: 'bar' }); h1.replaceWith(bar); bar.append(h1); }
+    const read = Kit.readBtn(), card = tab === 'review' ? Kit.taskCard() : '';
+    if (read) bar.append(make(read));
+    if (card) $('main').prepend(make(card));
   }
   // The title, with Filter as a small link beside it
   function withTools(h1) {
@@ -604,17 +618,27 @@
     note = note || { id: newId(), kind: 'Idea', message: '' };
     const now = data.feedback.reduce((m, f) => (f.status !== 'New' && f.updated > m ? f.updated : m), '');
     if (!admin && unread().length) { box.set(localStorage, seenKey(), now); drawNav(); }
-    const words = field({ id: 'fb', label: 'Your message', kind: 'area', max: 500, value: note.message, need: true, key: 'fb', hint: (admin ? 'Your own ideas and problems to fix, kept with everyone else’s.' : 'What would make Print List better for you?') + ' Up to 500 characters.' });
+    const words = field({ id: 'fb', label: 'Your message (optional with stars)', kind: 'area', max: 480, value: note.message, key: 'fb', hint: (admin ? 'Your own ideas and problems to fix, kept with everyone else’s.' : 'What would make Print List better for you?') + ' Leave out names and prices.' });
     words.input.addEventListener('input', () => { note.message = words.input.value; });
     const pick = (v) => { const i = h('input', { type: 'radio', name: 'fbkind', value: v, 'data-key': 'fb-' + v, onchange: () => { note.kind = v; } }); i.checked = note.kind === v; return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, v)); };
     const go = h('button', { type: 'submit', class: 'btn main', 'data-key': 'fbgo' }, admin ? 'Save feedback' : 'Send feedback');
     const label = (TABS[data.me.role].find(([k]) => k === noteFrom) || ['', { help: 'Help', settings: 'Settings', quick: 'Quick list' }[noteFrom] || ''])[1];
+    const had = Kit.store.get('stars') || 0, told = h('output', {}, had ? Kit.WORDS5[had] : 'Tap a star'), err = h('p', { class: 'problem', role: 'alert', hidden: true });
+    note.stars = note.stars || had;
+    const stars = h('fieldset', { class: 'starline' }, h('legend', {}, 'How do you like the app?'), [1, 2, 3, 4, 5].map((n) => {
+      const i = h('input', { type: 'radio', name: 'stars', value: String(n), 'data-key': 'star-' + n, onchange: () => { note.stars = n; told.textContent = Kit.WORDS5[n]; } }); i.checked = n === note.stars;
+      return h('label', {}, i, h('span', { class: 'sr' }, n + (n === 1 ? ' star: ' : ' stars: ') + Kit.WORDS5[n]), make(Kit.icon('star')));
+    }), told);
     return screen('Feedback', h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
-      if (!checkAll([words])) return;
+      const text = note.message.trim(), rated = note.stars !== had;
+      err.hidden = !!(text || rated); err.textContent = err.hidden ? '' : note.stars ? 'Change your stars or write a message.' : 'Tap a star or write a message.';
+      if (!err.hidden) return;
+      if (!text) { const n = note.stars; note = null; await Kit.sendRating({ stars: n }); show(true); say('Thank you for the stars.', 'good'); return; }
+      const copy = { stars: note.stars, kind: note.kind, comment: text };
       const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
-      if (out) { note = null; show(true); say(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.', 'good'); }
-    } }, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, h('div', {}, go)),
+      if (out) { Kit.sendRating(copy); note = null; show(true); say(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.', 'good'); }
+    } }, stars, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question'].map(pick))), words.el, err, h('div', {}, go), h('p', { class: 'hint' }, 'A copy goes to the people who make the app: your stars, message and version, with no name.')),
       ...(admin ? inbox() : [h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.')]));
   }
   function answerForm(f) {
@@ -2064,8 +2088,8 @@
   const HELP = {
     quick: ['Quick list', ['Every approved print is here in order of its print number.', 'Copy puts the number on your clipboard, ready for Bambu Handy.', 'Tap a printer to put the print in its queue. Tap another one to switch.', 'Tap Printed when it’s done. Undo is at the bottom of the page.', 'Tick several to do them together.', 'Costs aren’t asked for here. They wait on the Costs screen.', 'To hold a time or show a print as printing, use Queue.']],
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
-    adminnotes: ['Feedback', ['The speech bubble at the top opens this. A yellow dot means a client wrote something new.', 'Use the form to note your own ideas, problems and questions about the app. Clients never see those.', 'Everything you and your clients write is listed below it. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, the speech bubble goes away for everyone.']],
-    feedback: ['Feedback', ['Use this to suggest a change to the app, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
+    adminnotes: ['Feedback', ['The speech bubble at the top opens this. A yellow dot means a client wrote something new.', 'Tap 1 to 5 stars, or note your own ideas, problems and questions about the app. Clients never see those.', 'Everything you and your clients write is listed below it. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, clients can still send stars and ideas about the app, but there are no replies here.']],
+    feedback: ['Feedback', ['Give the app 1 to 5 stars, suggest a change, report a problem or ask a question.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
     signin: ['Signing in', ['Choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
@@ -2077,15 +2101,18 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    look: ['Appearance', ['Pick a color theme, and whether the app is light, dark or matches your phone.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
-    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, at the top of Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'When a new version is ready, the app shows what’s new. Nothing changes until you tap Update now, or close the app and open it again.', 'You can read earlier changes under What’s new. Credits, beside it, shows who made the app.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
+    look: ['Appearance', ['Pick a color theme, including Fantastic, and whether the app is light, dark or matches your phone.', 'There are four text sizes, and a high contrast choice.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
+    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The speaker button beside each title reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, and Credits.', 'If you don’t open the app for 30 days, it asks for your code again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
-  const tips = (k) => h('ul', { class: 'tips' }, HELP[k][1].map((t) => h('li', {}, t)));
-  function helpDialog(k) {
-    const go = (text, fn, cls) => btn(text, () => { d.close(); fn(); }, cls);
-    const d = dialog('Help: ' + HELP[k][0], tips(k), h('div', { class: 'row' }, btn('Close', () => d.close(), 'main'),
-      data ? go('All help', () => { tab = 'help'; paper = null; draftInvoice = null; show(true); }) : null, data ? go('Quick walkthrough', () => tour(0)) : null,
-      data && data.me.role === 'Admin' ? go('Run setup', () => setup()) : null));
+  const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, message and the app’s version. The copy that leaves this app never has your name.', 'There are no ads or tracking.']];
+  function helpSheet() {
+    const admin = data && data.me.role === 'Admin', key = tab === 'feedback' && admin ? 'adminnotes' : tab;
+    const pages = !data ? ['signin'] : [...tabs().map(([k]) => k), ...(admin ? ['quick', 'settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'], here = pages.includes(key) ? key : pages[0];
+    const plain = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const list = [here, ...pages.filter((k) => k !== here)].map((k, i) => [HELP[k][0] + (i || !data ? '' : ' (this screen)'), HELP[k][1]]).concat([PRIVACY]).map(([t, b]) => [t, b.map(plain)]);
+    const then = (name, fn) => { Kit.ACTIONS[name] = () => { Kit.close(); fn(); }; };
+    then('gotour', () => tour(0)); then('gosetup', () => setup()); then('goinstall', installDialog);
+    Kit.help(list, '<div class="duo">' + (data ? '<button class="btn main" type="button" data-k="gotour">Walkthrough</button>' : '') + (admin ? '<button class="btn" type="button" data-k="gosetup">Run setup</button>' : '') + '<button class="btn" type="button" data-k="goinstall">Put it on your phone</button></div>');
   }
   /* ---------- Appearance ---------- */
   // name, then the colors on its sample
@@ -2102,22 +2129,9 @@
     return screen('Appearance', h('p', { class: 'hint' }, 'Tap a choice to see it right away. It’s saved on this phone, only for you.'),
       group('Color theme', 'look', on.look, Object.entries(LOOKS).map(([k, [name, colors]]) => [k, name, colors]), 'looks'),
       group('Light or dark', 'mode', on.mode, [['auto', 'Match my phone'], ['light', 'Light'], ['dark', 'Dark']], 'choices modes'),
+      group('Text size', 'text', on.text, Object.entries(Kit.TEXTS), 'choices modes'),
+      group('Contrast', 'contrast', on.contrast, [['normal', 'Standard'], ['high', 'High contrast']], 'choices modes'),
       h('p', { class: 'hint gap' }, 'Status colors, such as blue for Printing, stay the same in every theme.' + (data.me.role === 'Admin' && use('invoices') ? ' Invoices are always plain black on white.' : '')));
-  }
-
-  function helpScreen() {
-    const admin = data.me.role === 'Admin', pages = [...tabs().map(([k]) => k), ...(admin ? ['settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'];
-    return screen('Help', h('div', { class: 'row' }, btn('Quick walkthrough', () => tour(0), 'main', { 'data-key': 'tour' }), admin ? btn('Run setup', () => setup(), '', { 'data-key': 'setup' }) : null,
-      btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })),
-      ...pages.map((k) => h('section', {}, h('h2', { class: 'group' }, HELP[k][0]), tips(k))),
-      h('section', {}, h('h2', { class: 'group' }, 'Version'), h('p', {}, 'You have version ' + APP.version + '.'),
-        h('div', { class: 'row' }, btn('What’s new', () => news(ready ? 'ready' : 'all'), '', { 'data-key': 'news' }), btn('Credits', creditsDialog, '', { 'data-key': 'credits' }))));
-  }
-  function creditsDialog() {
-    const d = dialog('Credits', h('p', { class: 'by' }, 'Made by Jim Perry and Claude.'),
-      h('dl', { class: 'about' }, h('dt', {}, 'Jim Perry'), h('dd', {}, 'The idea, the decisions and the testing'), h('dt', {}, 'Claude'), h('dd', {}, 'The design, code and writing. Claude is an AI made by Anthropic.')),
-      h('p', {}, 'With thanks to MakerWorld and the designers who share their models there. Print List isn’t connected to MakerWorld or Bambu Lab.'), h('p', { class: 'hint' }, 'Print List, version ' + APP.version),
-      h('div', { class: 'row' }, btn('Close', () => d.close(), 'main')));
   }
 
   /* ---------- Quick walkthrough ---------- */
@@ -2143,7 +2157,6 @@
   // Leaves out cards about parts that are switched off, then numbers the rest
   const tourCards = () => { let n = 0; return TOUR[data.me.role].filter((c) => !c[2] || use(c[2])).map(([t, body]) => [t.replace(/^\d+/, () => ++n), body]); };
   // A new number here shows the walkthrough once more after an update that moves things around
-  const oldTour = () => 'tour.' + data.me.role + '.' + data.me.name;
   const tourKey = () => 'tour11.' + data.me.role + '.' + data.me.name;
   // One dialog whose contents change from step to step
   function steps(title) {
@@ -2249,88 +2262,26 @@
     pick(mine);
   }
 
-  /* ---------- Updates and What's new ---------- */
-  // A new version downloads quietly, then waits until the person says yes.
-  let reg = null, ready = null, going = false, touched = false;
-  for (const kind of ['pointerdown', 'keydown']) window.addEventListener(kind, () => { touched = true; }, { capture: true, once: true });
-  const updateRoom = h('div', { role: 'status', class: 'update-room' });
-  document.body.insertBefore(updateRoom, document.querySelector('.top'));
-
-  // Every version after the one named, or just the newest if that one isn't listed
-  const since = (app, seen) => { const n = app.notes.findIndex((x) => x.version === seen); return app.notes.slice(0, n < 0 ? 1 : Math.max(1, n)); };
-  // kind: 'ready' an update is waiting, 'done' just updated, 'all' opened from Help
-  function news(kind) {
-    const app = kind === 'ready' ? ready.app : APP, admin = data && data.me.role === 'Admin';
-    const list = kind === 'all' ? app.notes : since(app, kind === 'ready' ? APP.version : box.get(localStorage, 'ver'));
-    const unsent = kind === 'ready' && (draftInvoice || (note && note.message));
-    const told = h('p', { class: 'hint', role: 'status' });
-    const buttons = kind === 'ready' ? [btn('Update now', (e) => {
-      if (going) return;
-      if (busy) { told.textContent = 'Still saving. Try again in a moment.'; return; }
-      going = true; e.currentTarget.textContent = 'Updating…'; e.currentTarget.setAttribute('aria-disabled', 'true'); ready.worker.postMessage('update');
-      setTimeout(() => location.reload(), 6000); // in case the phone never says it switched
-    }, 'main'), btn('Later', () => d.close())]
-      : [btn(kind === 'done' ? 'Got it' : 'Close', () => { d.close(); if (kind === 'done') setTimeout(welcome); }, 'main'), kind === 'all' ? btn('Check for updates', () => checkUpdate(told)) : null];
-    const d = dialog(kind === 'ready' ? 'An update is ready' : 'What’s new',
-      h('p', {}, kind === 'ready' ? 'Your requests and sign-in stay just as they are.' : 'You have version ' + APP.version + '.'),
-      unsent ? h('p', { class: 'warn' }, 'Finish what you’re typing first. It isn’t saved yet.') : null,
-      ...list.map((n) => h('section', {}, h('h3', { class: 'group' }, 'Version ' + n.version + ', ' + n.date), h('ul', { class: 'tips' }, [...n.items, ...(admin && n.admin ? n.admin : [])].map((t) => h('li', {}, t))))),
-      told, h('div', { class: 'row' }, buttons));
-    d.classList.add('news');
-    // Start reading at the top, even when the list is longer than the screen
-    const top = d.querySelector('h2'); top.tabIndex = -1; top.focus(); d.scrollTop = 0;
-    if (kind === 'done') box.set(localStorage, 'ver', APP.version);
-  }
-  function updateBar() {
-    if (updateRoom.firstChild) return;
-    updateRoom.append(h('div', { class: 'update' }, h('span', {}, 'An update is ready.'), btn('See what’s new', () => { if (!document.querySelector('dialog[open]')) news('ready'); }, 'main', { 'data-key': 'upbar' })));
-  }
-  async function found(worker) {
-    const app = await new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = (e) => ok(e.data); worker.postMessage('about', [c.port2]); });
-    if (app.version === APP.version) { worker.postMessage('update'); return; } // same version, so there is nothing to announce
-    ready = { worker, app };
-    updateBar();
-    // Opens by itself only when nothing has been touched yet. Otherwise the bar at the top waits.
-    if (!touched && !draft && !document.querySelector('dialog[open]')) news('ready');
-  }
-  async function checkUpdate(told) {
-    const tell = (t) => { if (told) told.textContent = t; };
-    if (ready) { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); setTimeout(() => news('ready'), 0); return; }
-    tell('Checking…');
-    try { if (!reg) throw new Error(); await reg.update(); tell(reg.installing || reg.waiting ? 'Found an update. It’s downloading now, and a bar will show at the top.' : 'You have the latest version.'); }
-    catch { tell('Could not check. Connect to the internet, then try again.'); }
-  }
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (going) location.reload(); });
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
-      reg = r;
-      let watching = null;
-      // Follows a download to its end, whether it starts later or was already under way
-      const watch = (w) => {
-        if (!w || w === watching) return;
-        watching = w;
-        const look = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { w.removeEventListener('statechange', look); found(w); } };
-        w.addEventListener('statechange', look); look();
-      };
-      watch(r.waiting); watch(r.installing);
-      r.addEventListener('updatefound', () => watch(r.installing));
-      let last = Date.now();
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600000) { last = Date.now(); r.update().catch(() => {}); } });
-    }).catch(() => { /* works without it */ });
-  }
+  /* ---------- What the shared parts in kit.js need to know ---------- */
+  Object.assign(Kit.ICONS, SVG, { star: Kit.ICONS.star, more: Kit.ICONS.more });
+  APP.redraw = () => { if (data && !formOpen()) show(); };
+  APP.careful = () => 'Leave out names and prices.';
+  // Never updates in the middle of a save, and warns once if something typed would be lost.
+  const update = Kit.ACTIONS.update; let warned = false;
+  Kit.ACTIONS.update = (b) => {
+    if (busy) { say('Still saving. Try again in a moment.'); return; }
+    if ((draftInvoice || (note && note.message)) && !warned) { warned = true; say('Finish what you’re typing first. It isn’t saved yet. Tap Update now again to update anyway.', 'bad'); return; }
+    update(b);
+  };
+  let before = box.get(localStorage, 'ver');
   // Devices that used version 10 have a walkthrough or sign-in saved, but no version number
-  if (!box.get(localStorage, 'ver')) {
-    let used = false;
-    try { used = Object.keys(localStorage).some((k) => /^printlist\.(tour\.|token$)/.test(k)); } catch { /* storage is off */ }
-    box.set(localStorage, 'ver', used ? '10.0.0' : APP.version);
-  }
+  if (!before) try { if (Object.keys(localStorage).some((k) => /^printlist\.(tour\.|token$)/.test(k))) before = '10.0.0'; } catch { /* storage is off */ }
+  Kit.startUpdates(before);
 
-  // The walkthrough opens once for each person on each device. After an update, What's new opens once instead.
-  // Neither opens on top of a link that was just shared.
+  // The walkthrough opens once for each person on each device, but not on top of a link that was just shared.
   function welcome() {
     if (!data || draft || document.querySelector('dialog[open]')) return;
-    const toured = box.get(localStorage, tourKey()), old = box.get(localStorage, 'ver') !== APP.version;
-    if (!toured && !box.get(localStorage, oldTour())) { box.set(localStorage, 'ver', APP.version); tour(0); } else if (old) news('done'); else if (!toured) tour(0);
+    if (!box.get(localStorage, tourKey())) tour(0);
   }
 
   /* ---------- Start ---------- */

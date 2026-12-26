@@ -14,11 +14,12 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 - Turn off the parts you don't use
 
 **For everyone**
+- Star ratings, searchable help, read aloud, four text sizes and high contrast
 - Help on every screen, a quick walkthrough, and install steps for Android, iPhone and computers
 - A message that says what's new before each update
 - Clear messages while saving, when it's saved, and if something goes wrong
 
-The version number and update notes are in `version.js`.
+The version number, update notes and any steps for the admin are in `version.js`. `kit.js` and `kit.css` are parts shared with our other apps.
 
 # First-time setup
 

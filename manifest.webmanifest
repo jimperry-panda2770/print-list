@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "/print-list/",
   "name": "Print List",
   "short_name": "Print List",
   "description": "Ask for a 3D print and see where it is, from request to finished",
