@@ -218,7 +218,8 @@
   async function refresh(silent) {
     if (!token || busy) return;
     const worked = await reload();
-    if (!silent && token) worked ? say('List is up to date.') : say('The list did not answer. Check your connection and try again.', 'bad');
+    if (silent) return worked;
+    if (token) worked ? say('List is up to date.') : say('The list did not answer. Check your connection and try again.', 'bad');
   }
 
   /* ---------- Screens ---------- */
@@ -904,9 +905,10 @@
     const now = t - Date.now() <= 5 * MIN && p.status !== 'Printing' ? btn('Move and start now', () => {
       if (!s.time.check(true)) return;
       const est = s.time.get(), busyWith = printingOn(to), list = risks({ ...to, est, quietOk: s.quietOk() });
-      if (busyWith) { stop.textContent = m.title + ' is still printing ' + busyWith.i.name + '.'; return; }
+      const start = () => actIn(d, now, 'print', { print: p.id, status: 'Printing', printer: m.id, est }, i.name + ' is printing on ' + m.title + '.');
+      if (busyWith) { busyDialog(m.title, busyWith, list, (b) => { b.close(); return start(); }); return; }
       if (list.length && !told) { told = true; stop.textContent = list.join(' ') + ' Tap Move and start now again to start anyway.'; return; }
-      actIn(d, now, 'print', { print: p.id, status: 'Printing', printer: m.id, est }, i.name + ' is printing on ' + m.title + '.');
+      start();
     }) : null;
     const d = dialog('Move ' + i.name + ' to ' + m.title, h('form', { novalidate: true, oninput: () => { told = false; stop.textContent = ''; }, onsubmit: (e) => { e.preventDefault(); if (!s.when.input.value) { stop.textContent = 'Choose a start time.'; s.when.input.focus(); return; } saveSlot(d, go, i, to, s, i.name + ' is scheduled on ' + m.title + '.'); } },
       h('p', {}, 'It is on ' + p.printer + ' now. Print times can differ between printers, so check the estimate. In Bambu Handy, choose the profile for ' + m.title + '.'), s.el, stop, h('div', { class: 'row' }, go, now, btn('Close', () => d.close()))));
@@ -1130,20 +1132,80 @@
     return [off && off.on ? offText(off) + '.' : '', next && next.p.status !== 'Printing' && !(next.off && next.off.on) ? inWay(next) + ', so that one will show a time conflict until you move it.' : '',
       !q ? '' : now >= q.from ? 'It is quiet time now, until ' + until(now, q.to) + '.' : 'It should finish about ' + until(now, now + estOf(p) * MIN) + ', in quiet time.'].filter(Boolean);
   }
+  // A printer can't run two prints, so the one still marked as printing is settled first. Then next(dialog, button) starts the new one.
+  function busyDialog(printer, other, warns, next) {
+    const id = newId(), one = other.p.copies === 1;
+    const trouble = () => { if (d.isConnected) { const old = d.querySelector('.problem'); if (old) old.remove(); d.querySelector('h2').after(h('p', { class: 'problem', role: 'alert' }, lastProblem)); } };
+    const yes = btn('It’s finished, start this one', async () => { if (await act(yes, 'print', { print: other.p.id, status: 'Printed' })) await next(d, yes); else trouble(); }, 'main');
+    const failed = async () => {
+      // If only some copies failed, the rest came out, so they are printed
+      const rest = allPrints().find((x) => x.p.id === other.p.id && x.p.status === 'Printing');
+      if (rest && !await act(no, 'print', { print: rest.p.id, status: 'Printed' })) { trouble(); return; }
+      await next(d, no);
+    };
+    const no = btn(one ? 'It failed, start this one' : 'Some or all failed', async () => {
+      if (!one) { failDialog(other.i, other.p, failed); return; }
+      if (await act(no, 'failed', { print: other.p.id, newId: id, copies: 1 })) await failed(); else trouble();
+    }, 'danger', { 'data-key': 'busy-fail' });
+    const d = dialog(printer + ' is busy', h('p', {}, 'It is still marked as printing ' + other.i.name + ' for ' + other.i.person + (one ? '' : ', ' + copies(other.p.copies)) + '. One printer can’t run two prints, so tell the app how that one went first.'),
+      h('ul', { class: 'tips' }, h('li', {}, 'Finished marks it printed.' + (use('costs') ? ' You can enter its cost later, on Costs.' : '')), h('li', {}, 'Failed puts the failed copies back in Approved, so you can queue them again.')),
+      warns.map((t) => h('p', { class: 'warn' }, t)), h('div', { class: 'row top-gap' }, yes, no, btn('Not yet', () => d.close())));
+  }
   function startPrint(button, i, p) {
     const other = printingOn(p);
-    if (other) {
-      const yes = btn('It’s finished, start this one', async () => {
-        if (await act(yes, 'print', { print: other.p.id, status: 'Printed' })) await begin(d, yes, i, p); else if (d.isConnected) d.append(h('p', { class: 'problem', role: 'alert' }, lastProblem));
-      }, 'main');
-      const d = dialog(p.printer + ' is busy', h('p', {}, 'It is still printing ' + other.i.name + ' for ' + other.i.person + '. One printer can’t run two prints, so that one is marked printed first. ' + (use('costs') ? 'You can enter its cost later, on Costs.' : '')), risks(p).map((t) => h('p', { class: 'warn' }, t)),
-        h('div', { class: 'row' }, yes, btn('Not yet', () => d.close())));
-      return;
-    }
+    if (other) { busyDialog(p.printer, other, risks(p), (d, b) => begin(d, b, i, p)); return; }
     const list = risks(p);
     if (!list.length) { begin(null, button, i, p); return; }
     const yes = btn('Start anyway', () => begin(d, yes, i, p), 'main');
     const d = dialog('Start ' + i.name + ' now?', list.map((t) => h('p', { class: 'warn' }, t)), h('div', { class: 'row top-gap' }, yes, btn('Not yet', () => d.close())));
+  }
+
+  /* ---------- Prints that should be finished by now ----------
+     Asked when the admin opens the app or comes back to it, never in the middle of something else. */
+  const NO_ESTIMATE = 240, ASK_AGAIN = 60, NOT_NOW = 15; // minutes
+  const lateSince = (p) => {
+    const start = p.status === 'Printing' ? new Date(p.started || p.updated).getTime() : NaN, end = start + (estOf(p) ? Math.max(LEAST, estOf(p)) : NO_ESTIMATE) * MIN;
+    return end < Date.now() ? { start, end } : null;
+  };
+  const waitUntil = () => box.get(localStorage, 'askLater') || {};
+  const askLater = (ids, mins) => { const now = Date.now(), was = waitUntil(), keep = Object.fromEntries(Object.entries(was).filter(([, t]) => t > now)); ids.forEach((id) => { keep[id] = now + mins * MIN; }); box.set(localStorage, 'askLater', keep); };
+  function askFinished() {
+    if (!data || data.me.role !== 'Admin' || busy || formOpen() || tab === 'add' || draftInvoice) return;
+    const later = waitUntil(), list = allPrints().map((x) => ({ ...x, late: lateSince(x.p) })).filter((x) => x.late && !(later[x.p.id] > Date.now()));
+    if (!list.length) return;
+    const left = new Map();
+    const trouble = () => { const old = d.querySelector('.problem'); if (old) old.remove(); d.querySelector('h2').after(h('p', { class: 'problem', role: 'alert' }, lastProblem)); };
+    // Takes answered prints off the list, and closes it after the last one
+    const answered = (ids, text) => {
+      ids.forEach((id) => { left.get(id).remove(); left.delete(id); });
+      if (all) all.hidden = left.size < 2;
+      if (!left.size) d.close(); else d.querySelector('h2').focus();
+      cover.done(text);
+    };
+    const row = ({ i, p, late }) => {
+      const who = i.name + ' for ' + i.person, more = batchOf({ i, p });
+      const yes = btn('Finished', async () => { if (await act(yes, 'print', { print: p.id, status: 'Printed' })) answered([p.id], i.name + ' is printed.'); else trouble(); }, 'main', { 'aria-label': 'Finished, ' + who });
+      const el = h('li', { class: 'sub-box' }, h('h3', {}, i.name), h('p', {}, 'For ' + i.person + (p.printer ? ', on ' + p.printer : '') + more + (p.copies > 1 ? ', ' + copies(p.copies) : '') + '. ' + (estOf(p) ? 'Should have finished about ' + until(Date.now(), late.end) + '.' : 'Started about ' + until(Date.now(), late.start) + ', with no estimate.')),
+        h('div', { class: 'row top-gap' }, yes,
+          btn('Still printing', () => { askLater([p.id], ASK_AGAIN); answered([p.id], 'OK. ' + i.name + ' stays as printing. The app can ask again in an hour.'); }, '', { 'aria-label': 'Still printing, ' + who }),
+          btn('It failed', () => failDialog(i, p, async (n) => {
+            const rest = allPrints().find((x) => x.p.id === p.id && x.p.status === 'Printing');
+            if (rest && !await act(yes, 'print', { print: p.id, status: 'Printed' })) { trouble(); return; }
+            answered([p.id], n < p.copies ? copies(n) + ' failed and went back to Approved. The rest are printed.' : i.name + ' is back in Approved.');
+          }), 'danger', { 'aria-label': 'It failed, ' + who })));
+      left.set(p.id, el);
+      return el;
+    };
+    const all = list.length > 1 ? btn('All finished', async () => {
+      const groups = new Map(); list.filter((x) => left.has(x.p.id)).forEach((x) => groups.set(x.i.id, [...(groups.get(x.i.id) || []), x.p.id]));
+      const done = [];
+      for (const ids of groups.values()) { if (!await act(all, 'print', { prints: ids, status: 'Printed' })) { if (done.length) answered(done, done.length + (done.length === 1 ? ' print is' : ' prints are') + ' marked printed. The rest didn’t save.'); trouble(); return; } done.push(...ids); }
+      answered(done, 'All ' + done.length + ' are marked printed.');
+    }, '') : null;
+    const d = dialog(list.length > 1 ? 'Are these complete, or still printing?' : 'Is this complete, or still printing?', h('p', {}, (list.length > 1 ? 'These are' : 'This is') + ' still marked as printing.' + (use('costs') ? ' You can enter costs later, on Costs.' : '')),
+      h('ul', { class: 'list', role: 'list' }, list.map(row)), h('div', { class: 'row top-gap' }, all, btn('Not now', () => d.close())));
+    d.querySelector('h2').setAttribute('tabindex', '-1'); d.querySelector('h2').focus();
+    d.addEventListener('close', () => { if (left.size) askLater([...left.keys()], NOT_NOW); });
   }
 
   async function copy(i) {
@@ -1274,7 +1336,7 @@
     let p = d.querySelector('.problem');
     if (p) p.remove();
     const out = await act(button, action, body);
-    if (out) { d.close(); cover.done(done); return out; }
+    if (out) { d.close(); if (done) cover.done(done); return out; }
     if (d.isConnected) {
       p = h('p', { class: 'problem', role: 'alert' }, lastProblem);
       d.querySelector('h2').after(p);
@@ -1490,7 +1552,7 @@
       e.preventDefault();
       const to = get(), other = to === 'Printing' && p.status !== 'Printing' && p.printerId && printingOn(p);
       if (to === 'Scheduled') { saveSlot(d, go, i, p, s, 'Status saved.'); return; }
-      if (other) { stop.textContent = p.printer + ' is still printing ' + other.i.name + ' for ' + other.i.person + '. Mark that one printed first.'; return; }
+      if (other) { busyDialog(p.printer, other, risks(p), (b) => { b.close(); return begin(d, go, i, p); }); return; }
       if (to === 'Printing') {
         const list = p.status === 'Printing' ? [] : risks(p);
         if (list.length && !told) { told = true; stop.textContent = list.join(' ') + ' Tap Save status again to start anyway.'; return; }
@@ -1504,13 +1566,14 @@
     look();
     const d = dialog('Status of ' + i.name, form);
   }
-  function failDialog(i, p) {
+  // then: what to do once it's saved, if this was asked on the way to something else
+  function failDialog(i, p, then) {
     const id = newId(), qty = quantityField(p.copies, 1, p.copies, 'How many copies failed?');
     const go = h('button', { type: 'submit', class: 'btn danger' }, 'Mark as failed');
     const d = dialog(i.name + ' failed?', h('form', { novalidate: true, onsubmit: (e) => {
       e.preventDefault();
       const n = qty.check();
-      if (n) actIn(d, go, 'failed', { print: p.id, newId: id, copies: n }, 'Failed copies are back in Approved.');
+      if (n) actIn(d, go, 'failed', { print: p.id, newId: id, copies: n }, then ? '' : 'Failed copies are back in Approved.').then((out) => { if (out && then) then(n); });
     } }, h('p', {}, 'Failed copies go back to Approved so you can queue them again.'), p.copies > 1 ? qty.el : null,
     h('div', { class: 'row' }, go, btn('Never mind', () => d.close()))));
   }
@@ -2137,7 +2200,7 @@
     add: ['Add', ['If a printer is down for maintenance, a notice says so and until when. You can still ask, and your request waits.', 'Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
-    queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
+    queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'If the printer still has a print marked as printing, the app asks whether that one finished or failed before it starts yours.', 'When you open the app and a print is past its estimate, or has been going for 4 hours with no estimate, the app asks if it’s complete. Still printing means it won’t ask about that one again for an hour.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
     finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
@@ -2192,7 +2255,7 @@
       ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Appearance for color themes, Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Copy the print number into Bambu Handy to start it.')]],
-      ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. The calendar shows it all by day.')], 'calendar'],
+      ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. When you open the app and a print should be done by now, it asks if it’s complete. The calendar shows it all by day.')], 'calendar'],
       ['4. Costs and invoices', () => [para('Enter the time and grams when a print finishes, and the app works out the cost. Invoices stay practice only until you set up as a business.')], 'costs'],
     ],
   };
@@ -2323,8 +2386,9 @@
 
   // The walkthrough opens once for each person on each device, but not on top of a link that was just shared.
   function welcome() {
-    if (!data || draft || formOpen()) return;
-    if (!box.get(localStorage, tourKey())) tour(0);
+    if (!data || formOpen()) return;
+    if (draft) { askFinished(); return; }
+    if (!box.get(localStorage, tourKey())) tour(0); else askFinished();
   }
 
   /* ---------- Start ---------- */
@@ -2343,6 +2407,6 @@
     }
   }
   setInterval(() => { if (data && document.visibilityState === 'visible') refresh(true); }, 45000);
-  document.addEventListener('visibilitychange', () => { if (data && document.visibilityState === 'visible') refresh(true); });
+  document.addEventListener('visibilitychange', async () => { if (data && document.visibilityState === 'visible' && await refresh(true)) askFinished(); });
   start();
 })();

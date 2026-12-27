@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.2.0',
+  version: '12.3.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -18,6 +18,12 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.3.0', date: 'December 27, 2026', main: 'Easier to keep track of what\u2019s printing.', items: [
+      'What\u2019s shown as printing should now match the printers more closely.'
+    ], admin: [
+      'When you open the app and a print should be done by now, it asks: Finished, Still printing or It failed. Several can be answered together.',
+      'If a printer is busy when you start another print, you can mark the old one finished or failed right there. This now works from Move and start now and from Change status too.'
+    ] },
     { version: '12.2.0', date: 'December 26, 2026', main: 'A clear message shows until everything is finished.', items: [
       'Every save now ends with a tick and what happened, in the same place as the Saving message.',
       'Feedback and checking for updates show the same message.'
