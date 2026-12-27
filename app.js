@@ -60,7 +60,7 @@
     refresh: 'M20 5v5h-5M20 10a8.2 8.2 0 1 0 .3 4', Search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L21 21', look: 'M12 3a9 9 0 1 0 0 18c1.6 0 2-1 1.6-2.2c-.5-1.5.4-2.8 2-2.8h2.2c2 0 3.2-1.4 3.2-3.5c0-5.300-4-9.500-9-9.500M7.5 11.5h.1M10.5 7.5h.1M15.5 8h.1', dots: 'M12 5h.1M12 12h.1M12 19h.1', Help: 'M12 2.8a9.2 9.2 0 1 0 0 18.4a9.2 9.2 0 1 0 0-18.4M9.3 9.4a2.8 2.8 0 1 1 4.1 2.5c-.9.5-1.4 1-1.4 2M12 17v.1', Feedback: 'M4 4h16v12h-9l-5 4v-4h-2z',
     Settings: 'M10.1 5.1L10.3 2.3L13.7 2.3L13.9 5.1L15.5 5.7L17.7 4.0L20.0 6.3L18.3 8.5L18.9 10.1L21.7 10.3L21.7 13.7L18.9 13.9L18.3 15.5L20.0 17.7L17.7 20.0L15.5 18.3L13.9 18.9L13.7 21.7L10.3 21.7L10.1 18.9L8.5 18.3L6.3 20.0L4.0 17.7L5.7 15.5L5.1 13.9L2.3 13.7L2.3 10.3L5.1 10.1L5.7 8.5L4.0 6.3L6.3 4.0L8.5 5.7zM12 8.9a3.1 3.1 0 1 0 0 6.2a3.1 3.1 0 1 0 0-6.2', 'Sign out': 'M10 4h-5v16h5M10 12h11M17 8l4 4l-4 4',
     Queued: 'M4 6h16M4 12h16M4 18h16', Scheduled: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 3', Printing: 'M8 3h8v6l-4 5l-4-5zM4 20h16',
-    Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5', Clash: 'M4 8h11M9 16h11M12 4v16', Quiet: 'M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z' };
+    Up: 'M6 15l6-6 6 6', Down: 'M6 9l6 6 6-6', Printed: 'M4 12l6 6L20 6', Failed: 'M5 5l14 14M19 5L5 19', Late: 'M12 4v10M12 19v.5', Clash: 'M4 8h11M9 16h11M12 4v16', Quiet: 'M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z' };
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
@@ -709,7 +709,7 @@
   /* Every card: a name, a line or two, and at most two buttons. Tapping the name shows the rest, and the dots hold the other choices. */
   function tight(o) {
     const open = opened.has(o.key), id = 'more-' + o.key, menu = o.menu.flat().filter(Boolean);
-    const name = h('button', { type: 'button', class: 'open-card', 'aria-expanded': String(open), 'aria-controls': id, 'data-key': 'open-' + o.key, onclick: () => { open ? opened.delete(o.key) : opened.add(o.key); show(); } }, h('span', {}, o.name), h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    const name = h('button', { type: 'button', class: 'open-card', 'aria-expanded': String(open), 'aria-controls': id, 'data-key': 'open-' + o.key, onclick: () => { open ? opened.delete(o.key) : opened.add(o.key); show(); } }, o.no ? h('span', { class: 'no' }, h('span', { class: 'sr' }, 'Number '), String(o.no)) : null, h('span', {}, o.name), h('span', { class: 'chev', 'aria-hidden': 'true' }));
     // Red choices go last
     menu.sort((a, b) => a.classList.contains('danger') - b.classList.contains('danger'));
     return h('li', { class: 'card tight ' + (o.cls || ''), 'data-item': o.item }, paint(h('span', { class: 'spool', 'aria-hidden': 'true' }), o.color),
@@ -863,25 +863,51 @@
   const overlap = (p) => { const at = data.me.role === 'Admin' && p.printerId && p.status === 'Scheduled' && hold(p); return at && at.end > Date.now() ? holds(p.printerId, [p.id]).find((x) => meets(at, x.at)) : null; };
   const inWay = (x) => x.off ? offText(x.off) : x.i.name + ' for ' + x.i.person + (x.p.status === 'Printing' ? (x.at.over ? ' is still printing, past its estimate' : ' is printing until about ' + until(Date.now(), x.at.end)) : ' is scheduled ' + clock(stamp(x.at.start)) + ' to ' + until(x.at.start, x.at.end));
 
-  // Queued prints on a printer that have an estimate, one from each group, oldest first
+  // The order chosen for each printer's queue. Anything newer comes after those, oldest first.
+  const canOrder = () => data.me.role === 'Admin' && data.printers.some((m) => Array.isArray(m.order));
+  const place = (p) => { const m = data.printers.find((x) => x.id === p.printerId), n = m && m.order ? m.order.indexOf(p.group) : -1; return n < 0 ? 1e6 : n; };
+  const order = (a, b) => place(a.p) - place(b.p) || a.p.updated.localeCompare(b.p.updated);
+  // What's shown as queued on a printer, in order. A print's number is its place here.
+  const lineUp = (printerId) => waiting(printerId).map((x) => ({ i: x.i, p: current(groupOf(x.i, x.p)) })).filter((x) => x.p.status === 'Queued' && x.p.printerId === printerId);
+  const placeNo = (p) => (p.status === 'Queued' && p.printerId && canOrder() ? lineUp(p.printerId).findIndex((x) => x.p.group === p.group) + 1 : 0);
+  // Saves the whole order. Batches of something already printing stay ahead of the rest.
+  const orderBody = (printerId, groups) => ({ printer: printerId, groups: [...waiting(printerId).map((x) => x.p.group).filter((g) => !groups.includes(g)), ...groups] });
+  function orderDialog(m) {
+    const list = lineUp(m.id), was = list.map((x) => x.p.group).join(), ul = h('ol', { class: 'list order', role: 'list' }), told = h('p', { class: 'sr', role: 'status' });
+    const move = (from, to, which) => {
+      if (to < 0 || to >= list.length || to === from) return;
+      const [x] = list.splice(from, 1); list.splice(to, 0, x); draw(); told.textContent = x.i.name + ' is number ' + (to + 1) + '.';
+      const row = ul.children[to], el = row.querySelector('[data-go="' + which + '"]:not([disabled])') || row.querySelector('select'); el.focus(); row.scrollIntoView({ block: 'nearest' });
+    };
+    const arrow = (x, n, by, pic, text) => { const el = h('button', { type: 'button', class: 'btn square', 'aria-label': text + ', ' + x.i.name, 'data-go': text, onclick: () => move(n, n + by, text) }); el.append(icon(pic)); el.disabled = n + by < 0 || n + by >= list.length; return el; };
+    const draw = () => ul.replaceChildren(...list.map((x, n) => {
+      const pick = h('select', { 'aria-label': 'Place for ' + x.i.name, onchange: (e) => move(n, Number(e.target.value), 'none') }, list.map((_, k) => h('option', { value: String(k) }, String(k + 1))));
+      pick.value = String(n);
+      return h('li', { class: 'sub-box' }, pick, h('div', { class: 'grow' }, h('strong', {}, x.i.name), h('p', { class: 'hint' }, [x.i.person, copies(groupOf(x.i, x.p).reduce((c, q) => c + (q.status === 'Printed' ? 0 : q.copies), 0)), estOf(x.p) ? lasts(estOf(x.p)) : ''].filter(Boolean).join(', '))),
+        h('div', { class: 'arrows' }, arrow(x, n, -1, 'Up', 'Move up'), arrow(x, n, 1, 'Down', 'Move down')));
+    }));
+    const go = btn('Save order', () => { const now = list.map((x) => x.p.group); if (now.join() === was) { d.close(); return; } actIn(d, go, 'order', orderBody(m.id, now), 'The order on ' + m.title + ' is saved.'); }, 'main');
+    draw();
+    const d = dialog('Print order on ' + m.title, h('p', {}, 'Number 1 prints first. Use the arrows, or tap a number to pick its place.'), told, ul, h('div', { class: 'row top-gap' }, go, btn('Close', () => d.close())));
+  }
+  // Queued prints on a printer that have an estimate, one from each group, in the order chosen
   function waiting(printerId, skip = []) {
     const seen = new Set();
-    return allPrints().filter((x) => x.p.status === 'Queued' && x.p.printerId === printerId && !skip.includes(x.p.id)).sort((a, b) => a.p.updated.localeCompare(b.p.updated)).filter((x) => !seen.has(x.p.group) && seen.add(x.p.group));
+    return allPrints().filter((x) => x.p.status === 'Queued' && x.p.printerId === printerId && !skip.includes(x.p.id)).sort(order).filter((x) => !seen.has(x.p.group) && seen.add(x.p.group));
   }
-  // A printer's next free stretch, and which queued prints fit in it. The longest that fits comes first, so the least time is wasted.
+  // A printer's next free stretch, and which queued prints fit in it. If an order was chosen, the first that fits. If not, the longest, so the least time is wasted.
   function opening(printerId) {
     const t = nextOpen(printerId, Date.now(), 1, []);
     if (!t) return { off: true, list: [], fits: [], blank: 0 };
     const next = holds(printerId, []).find((x) => x.at.start > t), night = nights(t, t + 48 * 60 * MIN).find((n) => n.from > t);
     const toPrint = next ? next.at.start - gap() * MIN : Infinity, toQuiet = night ? night.last : Infinity, end = Math.min(toPrint, toQuiet), list = waiting(printerId);
     const fits = list.filter((x) => estOf(x.p) && t + estOf(x.p) * MIN <= toQuiet && t + Math.max(LEAST, estOf(x.p)) * MIN <= toPrint);
-    if (end < Infinity) fits.sort((a, b) => estOf(b.p) - estOf(a.p));
+    if (end < Infinity && !list.some((x) => place(x.p) < 1e6)) fits.sort((a, b) => estOf(b.p) - estOf(a.p));
     return { t, end, why: end === Infinity ? '' : toPrint <= toQuiet ? next.i.name + ' is next' : 'quiet time is next', now: t - Date.now() <= 5 * MIN, list, fits, blank: list.filter((x) => !estOf(x.p)).length };
   }
   const isPick = (p) => { if (data.me.role !== 'Admin' || !use('calendar') || p.status !== 'Queued' || !p.printerId) return false; const f = opening(p.printerId).fits[0]; return !!f && f.p.id === p.id; };
   // Other active printers this print may go to
   const suits = (p) => (p.also || []).filter((id) => id !== p.printerId && data.printers.some((m) => m.active && m.id === id));
-  const order = (a, b) => a.p.updated.localeCompare(b.p.updated);
   // When a print could start on a printer if everything queued ahead of it there goes first
   function turn(printerId, est, ahead, me) {
     let t = Date.now();
@@ -1045,7 +1071,8 @@
     const all = allPrints(), cards = [];
     for (const x of all) if (!cards.some((c) => c.p.group === x.p.group)) cards.push({ i: x.i, p: current(groupOf(x.i, x.p)) });
     const h1 = screen('Print queue', stoppedPanel(), offPanel(), fitPanel(), ...filtered(cards, { client: (x) => x.i.person, status: (x) => x.p.status, printer: (x) => x.p.printer || 'No printer yet' }, '', 'prints', (shown) => (shown.length ? ['Printing', 'Scheduled', 'Queued', 'Printed'].map((s) => {
-      const list = shown.filter((x) => x.p.status === s).sort((a, b) => (s === 'Scheduled' ? (a.p.when || '9').localeCompare(b.p.when || '9') : 0) || a.p.updated.localeCompare(b.p.updated));
+      const list = shown.filter((x) => x.p.status === s).sort((a, b) => (s === 'Scheduled' ? (a.p.when || '9').localeCompare(b.p.when || '9') : 0) || (s === 'Queued' ? order(a, b) : a.p.updated.localeCompare(b.p.updated)));
+      if (s === 'Queued' && list.length && canOrder()) return queuedPart(list);
       return list.length ? h('section', { 'aria-labelledby': 'g-' + s }, h('h2', { class: 'group ' + s, id: 'g-' + s }, icon(s), s + ' (' + list.length + ')'),
         h('ul', { class: 'list', role: 'list' }, list.map((x) => printCard(x.i, x.p)))) : null;
     }) : h('div', { class: 'empty' }, h('p', {}, 'The queue is empty. Open Approved and tap Queue to add a print.')))));
@@ -1053,7 +1080,17 @@
     return h1;
   }
 
-  function printCard(i, p) {
+  // Queued prints, printer by printer, each with its number
+  function queuedPart(list) {
+    const by = [...data.printers.filter((m) => list.some((x) => x.p.printerId === m.id)), null];
+    return h('section', { 'aria-labelledby': 'g-Queued' }, h('h2', { class: 'group Queued', id: 'g-Queued' }, icon('Queued'), 'Queued (' + list.length + ')'), by.flatMap((m) => {
+      const mine = list.filter((x) => (m ? x.p.printerId === m.id : !data.printers.some((q) => q.id === x.p.printerId)));
+      if (!mine.length) return null;
+      return [h('div', { class: 'line-up' }, h('h3', {}, m ? m.title : 'No printer yet'), m && lineUp(m.id).length > 1 ? btn('Change order', () => orderDialog(m), '', { 'aria-label': 'Change order on ' + m.title, 'data-key': 'order-' + m.id }) : null),
+        h('ul', { class: 'list', role: 'list' }, mine.map((x) => printCard(x.i, x.p, 'h4')))];
+    }));
+  }
+  function printCard(i, p, level = 'h3') {
     const key = (k) => ({ 'data-key': k + '-' + p.group });
     const group = groupOf(i, p), many = group.length > 1, nth = group.indexOf(p) + 1;
     const open = group.filter((x) => x.status !== 'Printed'), total = group.reduce((n, x) => n + x.copies, 0), ids = (list) => list.map((x) => x.id);
@@ -1093,18 +1130,21 @@
     }
     if (p.printerId && (p.status === 'Queued' || p.status === 'Scheduled') && others(p.printerId).length) menu.push(b('Printers that work', 'suit', () => suitDialog(i, p, ids(open))));
     if (use('calendar') && (p.status === 'Queued' || p.status === 'Printing')) menu.push(b(est ? 'Change estimate' : 'Add estimate', 'est', () => estimateDialog(i, p)));
+    const place1 = placeNo(p), line = place1 ? lineUp(p.printerId) : [];
+    if (place1 > 1) menu.push(b('Print next', 'next', (e) => act(e.currentTarget, 'order', orderBody(p.printerId, [p.group, ...line.map((x) => x.p.group).filter((g) => g !== p.group)]), i.name + ' is number 1 on ' + p.printer + '.')));
+    if (line.length > 1) menu.push(b('Change order', 'ord', () => orderDialog(data.printers.find((m) => m.id === p.printerId))));
     menu.push(fixButton(i));
     if (!many) menu.push(b('Change status', 'st', () => statusDialog(i, p)));
     if (open.length) menu.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')),
       stopButton(i, open.length, () => stopDialog(i, { copies: open.reduce((n, x) => n + x.copies, 0), prints: ids(open), printer: p.printer, printing: open.some((x) => x.status === 'Printing') }), 'q-' + p.group));
     const lines = many ? h('ol', { class: 'prints', role: 'list', 'aria-label': 'Batches' }, group.map((x, n) => h('li', {}, badge(x.status), h('span', { class: 'grow' }, 'Batch ' + (n + 1) + ', ' + copies(x.copies)),
       btn('Change', () => statusDialog(i, x), '', { 'aria-label': 'Change status of batch ' + (n + 1) + ', ' + i.name, 'data-key': 'st-' + x.id })))) : null;
-    return tight({ key: 'q-' + p.group, item: i.id, level: 'h3', name: i.name, color: i.color, cls: 'st ' + p.status, main, menu,
+    return tight({ key: 'q-' + p.group, item: i.id, level, no: place1, name: i.name, color: i.color, cls: 'st ' + p.status, main, menu,
       line: [i.person, many ? 'batch ' + nth + ' of ' + group.length + ', ' + copies(p.copies) : copies(total), i.color, p.printer || 'no printer yet',
         p.status === 'Scheduled' ? (p.when ? clock(p.when) : 'no time set') : printing && est ? (at.over ? 'past its estimate' : 'done about ' + until(Date.now(), at.end)) : p.status !== 'Printed' && est ? lasts(est) : ''],
       badge: tab === 'queue' ? null : badge(p.status), // the queue is already grouped by status
       notes: [hit ? h('p', { class: 'warn' }, h('strong', {}, hit.off ? 'Printer unavailable. ' : 'Time conflict. '), inWay(hit) + (hit.off ? '. Change this print\u2019s time or printer.' : '. Change one of the times.')) : intoQuiet(p) ? h('p', { class: 'warn' }, h('strong', {}, 'In quiet time. '), 'Quiet time is ' + quietText() + '. Tap Change time to move it or allow it.') : null,
-        isPick(p) ? h('p', { class: 'pick' }, h('strong', {}, 'Best fit for the next opening')) : null, words('Note', i.note)],
+        isPick(p) ? h('p', { class: 'pick' }, h('strong', {}, placeNo(p) === 1 ? 'Next up, and it fits the next opening' : 'Best fit for the next opening')) : null, words('Note', i.note)],
       detail: [h('dl', { class: 'facts' }, facts), lines] });
   }
 
@@ -2200,7 +2240,7 @@
     add: ['Add', ['If a printer is down for maintenance, a notice says so and until when. You can still ask, and your request waits.', 'Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
     review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
-    queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'If the printer still has a print marked as printing, the app asks whether that one finished or failed before it starts yours.', 'When you open the app and a print is past its estimate, or has been going for 4 hours with no estimate, the app asks if it’s complete. Still printing means it won’t ask about that one again for an hour.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
+    queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'If the printer still has a print marked as printing, the app asks whether that one finished or failed before it starts yours.', 'When you open the app and a print is past its estimate, or has been going for 4 hours with no estimate, the app asks if it’s complete. Still printing means it won’t ask about that one again for an hour.', 'Queued prints are numbered for each printer, and number 1 is next. Tap Change order to move them, or Print next, under the three dots, to put one first. New prints go to the end. Scheduled prints go by their time instead.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
     finished: ['Finished', ['Printed, declined and canceled requests are here.', 'Back to review brings back one that was declined or canceled.', 'Print again sends a finished model back to Approved.', 'Delete removes a request for good.']],
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
@@ -2254,7 +2294,7 @@
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
       ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Appearance for color themes, Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
-      ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Copy the print number into Bambu Handy to start it.')]],
+      ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Queued prints are numbered, and you can change the order. Copy the print number into Bambu Handy to start it.')]],
       ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. When you open the app and a print should be done by now, it asks if it’s complete. The calendar shows it all by day.')], 'calendar'],
       ['4. Costs and invoices', () => [para('Enter the time and grams when a print finishes, and the app works out the cost. Invoices stay practice only until you set up as a business.')], 'costs'],
     ],

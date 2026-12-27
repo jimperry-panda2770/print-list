@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.3.0',
+  version: '12.4.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It can only add feedback, never show it.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -18,6 +18,13 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.4.0', date: 'December 27, 2026', main: 'The print queue now has an order.', items: [
+      'Prints waiting for a printer are printed in a set order.'
+    ], admin: [
+      'Queued prints are numbered for each printer. Number 1 is next.',
+      'Change order moves them with arrows, or tap a number to pick its place. Print next, under the three dots, puts one first.',
+      'What fits next follows your order too.'
+    ] },
     { version: '12.3.0', date: 'December 27, 2026', main: 'Easier to keep track of what\u2019s printing.', items: [
       'What\u2019s shown as printing should now match the printers more closely.'
     ], admin: [

@@ -397,3 +397,19 @@ fieldset:has(.modes) { margin-top: 1.5rem; }
 .gbtn { min-height: 44px; display: grid; justify-items: center; color-scheme: light; text-align: center; }
 .or { display: flex; align-items: center; gap: .8rem; margin: .9rem 0; color: var(--soft); } .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .warn[role=note] { margin: 0 0 1rem; } .warn[role=note] p { margin: .25rem 0 0; }
+
+/* The order of queued prints */
+.tight h4 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
+.open-card > span.no:first-child { flex: none; display: inline-grid; place-items: center; min-width: 1.75rem; height: 1.75rem; padding: 0 .375rem; border-radius: 1rem; position: relative; line-height: 1; background: var(--ink); color: var(--bg); font-size: 1rem; font-weight: 700; }
+.line-up { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin: 1rem 0 .625rem; }
+.line-up h3 { margin: 0; }
+.order { padding: 0; margin: 0; }
+.order li { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
+.order .grow { flex: 1 1 7rem; min-width: 0; overflow-wrap: anywhere; }
+.order .hint { margin: 0; }
+.order select { width: auto; min-width: 3.75rem; font-weight: 700; }
+.arrows { display: flex; gap: .375rem; }
+.btn.square { min-width: 3rem; padding: .25rem; display: inline-grid; place-items: center; }
+.btn.square svg { width: 1.5rem; height: 1.5rem; }
+.btn.square:disabled { opacity: .4; }
+.bar { flex-wrap: wrap; }
