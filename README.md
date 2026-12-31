@@ -22,6 +22,12 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 
 The version number, update notes and any steps for the admin are in `version.js`. `google.js` shows Google's sign-in button. `kit.js` and `kit.css` are parts shared with our other apps. `vote.js` and `vote.css` are the voting screen, the same in every app that has it.
 
+## Checking it
+
+Every change goes on its own branch and through a pull request. Merging into `main` publishes the app.
+
+With [Node.js](https://nodejs.org) 22 or newer: `npm ci`, then `npm run checks` for the quick checks, or `npm test` for everything. They use a pretend script and made-up people, and never reach the real ones. See [Testing](docs/testing.md), [How it works](docs/how-it-works.md) and, for Claude, [CLAUDE.md](CLAUDE.md). The files in `scripts/`, `tests/`, `docs/`, `.github/` and `.claude/` are for the people working on it. The app never downloads them.
+
 # First-time setup
 
 Do this once, on a computer. The Google script, `Code.gs`, is kept out of this repository. You need your own copy of it.
