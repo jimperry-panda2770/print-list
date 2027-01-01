@@ -82,7 +82,7 @@
     'Enter cost', 'Reopen', 'Breakdown', 'Download (CSV)', 'Create invoice', 'Open', 'Mark paid', 'Mark unpaid', 'Void', 'Packing slip', 'Print or save as PDF', 'Back to invoices', 'Prints', 'Discount ($)', 'Extra charge ($)', 'How will they get it?', 'Printed from', 'Printed through',
     'Your sign-in', 'Printers', 'Clients', 'What you use', 'Scheduling', 'Rates', 'Memberships', 'Company', 'Run as a business', 'Edit', 'Edit rates', 'Edit company', 'Edit setup', 'Turn on', 'Turn off', 'New code', 'Retire', 'Bring back', 'Remove', 'Retired', 'Turned off', 'Mark unavailable', 'Available again', 'Change time off', 'Cancel time off', 'Add a printer', 'Add a client', 'Add a membership', 'Make', 'Model', 'Print type', 'Most copies', 'Right now', 'Price', 'Expected hours', 'Average watts', 'Contact', 'Billing', 'Google', 'PIN',
     'Color theme', 'Light or dark', 'Text size', 'Contrast', 'Approve these requests?', 'Add a printer first', 'Already on your list', 'Edit membership', 'Their code', 'Company and payments', 'Which printer?', 'More options', 'Estimated print time', 'Close', 'Save', 'Save changes', 'Save printer', 'Save client', 'Save rates', 'Save order', 'Save status', 'Save estimate', 'Add to queue', 'Finalize cost', 'Save for later', 'Skip', 'Next', 'Back', 'Finish later', 'Keep it', 'Keep the old one', 'Make a new code', 'Delete this feedback?', 'Your device', 'Install now',
-    'Are these complete, or still printing?', 'Is this complete, or still printing?', 'Finished', 'Still printing', 'It failed', 'All finished', 'Your printers', 'Your rates', 'Your clients', 'What do you want to use?', 'Good start', 'You\u2019re ready', 'Walkthrough', 'Run setup']);
+    'Are these complete, or still printing?', 'Is this complete, or still printing?', 'Finished', 'Still printing', 'It failed', 'All finished', 'Your printers', 'Your rates', 'Your clients', 'What do you want to use?', 'Good start', 'You\u2019re ready', 'Walkthrough', 'Run setup', 'Print guide', 'How to queue a print']);
   // Marks what may show, by comparing whole texts. A choice that can be ticked stays covered, because a tick can be private.
   function markFixed(root) { for (const el of root.querySelectorAll('button, .btn, h1, h2, h3, h4, label:not(:has(input)), legend, summary > h2, .slim > strong, dt, .badge, .legend .chip, .spot > span:last-child, .line > span')) if (FIXED.has(el.textContent.trim())) el.setAttribute('data-safe', ''); }
 
@@ -1136,6 +1136,7 @@
     if (place1 > 1) menu.push(b('Print next', 'next', (e) => act(e.currentTarget, 'order', orderBody(p.printerId, [p.group, ...line.map((x) => x.p.group).filter((g) => g !== p.group)]), i.name + ' is number 1 on ' + p.printer + '.')));
     if (line.length > 1) menu.push(b('Change order', 'ord', () => orderDialog(data.printers.find((m) => m.id === p.printerId))));
     menu.push(fixButton(i));
+    if (data.me.role === 'Admin' && open.length && !printing) menu.push(b('How to queue a print', 'guide', () => printGuide()));
     if (!many) menu.push(b('Change status', 'st', () => statusDialog(i, p)));
     if (open.length) menu.push(b('Back to Approved', 'un', (e) => act(e.currentTarget, 'unqueue', { prints: ids(open) }, i.name + ' is back in Approved.')),
       stopButton(i, open.length, () => stopDialog(i, { copies: open.reduce((n, x) => n + x.copies, 0), prints: ids(open), printer: p.printer, printing: open.some((x) => x.status === 'Printing') }), 'q-' + p.group));
@@ -2283,6 +2284,7 @@
 
   /* ---------- Help for each screen ---------- */
   const HELP = {
+    printguide: ['Print guide', ['The guide shows, one step at a time, how to queue a print in the Bambu Handy app and start it.', 'Open it with the Print guide button at the bottom of Help, or from a print that is waiting, under its three dots.']],
     quick: ['Quick list', ['Every approved print is here in order of its print number.', 'Copy puts the number on your clipboard, ready for Bambu Handy.', 'Tap a printer to put the print in its queue. Tap another one to switch.', 'A bigger order has a row for each batch, so you can move just one batch to another printer.', 'Tap Printed when it’s done. With two or more copies, it asks how many came out. Undo is at the bottom of the page.', 'Tick several to do them together.', 'Costs aren’t asked for here. They wait on the Costs screen.', 'To hold a time or show a print as printing, use Queue.']],
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
     adminnotes: ['All feedback', ['The speech bubble, on every screen and form, sends stars, ideas, problems, questions and comments about the app. It opens on top, so nothing you’re filling in is lost.', 'Everything you and your clients write is listed here, under More. Clients never see yours. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, clients can still send stars and ideas about the app, but there are no replies here.']],
@@ -2304,12 +2306,12 @@
   const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'If you sign in with Google, the app uses only your email address, to check that you’re on the list. It can’t see your mail, files or contacts.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, your comment, the app’s version and a random number for your phone to the people who make the app. That copy never has your name.', 'It can also say which screen and look you were using. You see those words first, and can untick them.', 'A picture of the screen goes only if you tick its box. Names, prints, prices and dates in it are covered, and you can see all of it first.', Vote.privacy, 'There are no ads or tracking.']];
   function helpSheet() {
     const admin = data && data.me.role === 'Admin', key = tab === 'feedback' && admin ? 'adminnotes' : tab;
-    const pages = !data ? ['signin'] : [...tabs().map(([k]) => k), ...(admin ? ['quick', 'settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'], here = pages.includes(key) ? key : pages[0];
+    const pages = !data ? ['signin'] : [...tabs().map(([k]) => k), ...(admin ? ['quick', 'settings', 'printguide'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'], here = pages.includes(key) ? key : pages[0];
     const plain = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const list = [here, ...pages.filter((k) => k !== here)].map((k, i) => [HELP[k][0] + (i || !data ? '' : ' (this screen)'), HELP[k][1]]).concat([...(data ? [Vote.topic('Open More, then Vote on ideas.').map((x, i) => i ? x.map((t) => t.replace(/<[^>]+>/g, '')) : x)] : []), PRIVACY]).map(([t, b]) => [t, b.map(plain)]);
     const then = (name, fn) => { Kit.ACTIONS[name] = () => { Kit.close(); fn(); }; };
-    then('gotour', () => tour(0)); then('gosetup', () => setup()); then('goinstall', installDialog);
-    Kit.help(list, '<div class="duo">' + (data ? '<button class="btn main" type="button" data-k="gotour">Walkthrough</button>' : '') + (admin ? '<button class="btn" type="button" data-k="gosetup">Run setup</button>' : '') + '<button class="btn" type="button" data-k="goinstall">Put it on your phone</button></div>'); Kit.allSafe();
+    then('gotour', () => tour(0)); then('gosetup', () => setup()); then('goinstall', installDialog); then('goguide', printGuide);
+    Kit.help(list, '<div class="duo">' + (data ? '<button class="btn main" type="button" data-k="gotour">Walkthrough</button>' : '') + (admin ? '<button class="btn" type="button" data-k="gosetup">Run setup</button><button class="btn" type="button" data-k="goguide">Print guide</button>' : '') + '<button class="btn" type="button" data-k="goinstall">Put it on your phone</button></div>'); Kit.allSafe();
   }
   /* ---------- Appearance ---------- */
   // name, then the colors on its sample
@@ -2363,15 +2365,24 @@
       markFixed(d); d.querySelector('progress').value = at; d.scrollTop = 0; d.querySelector('h2').focus();
     } };
   }
+  // The kit shows one card on each screen. The cards are built with h(), so they hold only the app's own words.
+  const cardHtml = (nodes) => { const box2 = h('div', {}, ...nodes.flat().filter(Boolean)); return box2.innerHTML; };
   function tour(at) {
-    const list = tourCards(), w = steps('Quick walkthrough'), key = tourKey();
-    box.set(localStorage, key, 1); w.d.setAttribute('data-safe', ''); // only the app's own words
-    const go = (n) => {
-      const last = n === list.length - 1, todo = last && setupLeft().length;
-      w.page(list[n][0], 'Card ' + (n + 1) + ' of ' + list.length, n + 1, list.length, list[n][1](), [n ? btn('Back', () => go(n - 1)) : null, last ? null : btn('Skip', () => w.d.close()),
-        last ? btn('Done', () => w.d.close(), todo ? '' : 'main') : btn('Next', () => go(n + 1), 'main'), todo ? btn('Set up the app', () => { w.d.close(); setup(); }, 'main') : null]);
-    };
-    go(at);
+    const list = tourCards();
+    box.set(localStorage, tourKey(), 1);
+    const cards = list.map(([head, body]) => ({ head, html: cardHtml(body()) }));
+    if (setupLeft().length) cards[cards.length - 1].html += '<button class="btn main" type="button" ' + Kit.MARK + '="appsetup">Set up the app</button>';
+    Kit.ACTIONS.appsetup = () => { Kit.close(); setup(); };
+    Kit.walk('Walkthrough', cards, { at, words: 'own' });
+  }
+
+  /* ---------- The Print guide: how to queue a print in Bambu Handy, for the admin ---------- */
+  // Everything in guide.js is the app's own words and drawings. Nothing a person typed goes in.
+  function printGuide() {
+    const steps = GUIDE.steps.map((s) => ({ part: s.part, head: s.head,
+      // The link that skips a step is the kit's own kind of button.
+      html: (s.before ? '<p class="warn">' + s.before + '</p>' : '') + (s.text ? '<p>' + s.text.replace('data-do="guide"', Kit.MARK + '="walkstep"') + '</p>' : '') + s.art.map((a) => GUIDE.art[a]).join('') }));
+    Kit.walk('Print guide', steps, { words: 'own', lead: '<p class="hint">For the admin, who starts the prints. Drawings of Bambu Handy, checked ' + GUIDE.checked + '.</p>' });
   }
 
   /* ---------- Setup wizard: every step saves a real setting ---------- */

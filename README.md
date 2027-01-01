@@ -16,7 +16,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 
 **For everyone**
 - Star ratings, searchable help, read aloud, four text sizes and high contrast
-- Help on every screen, a quick walkthrough, and install steps for Android, iPhone and computers
+- Help on every screen, a walkthrough, a Print guide for queuing in Bambu Handy, and install steps for Android, iPhone and computers
 - A message that says what's new before each update
 - Clear messages while saving, when it's saved, and if something goes wrong
 
