@@ -7,6 +7,19 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 12.6.0 were copied from `version.js` when this file was started.
 
+## [12.9.0] - 2027-01-01
+
+### Added
+- **Print guide** for the admin: `guide.js` (the app's own words and drawings, checked January 1, 2027), opened from Help and from a waiting print.
+- `npm run check:standards`, with this app's answers in `scripts/standards-here.json`.
+
+### Changed
+- Shared kit 2.2.3 to **2.3.1**. The walkthrough uses `Kit.walk()`. The app's own rule for `#ktoast` and `#backnote` is gone, as the kit places them.
+- `scripts/check-kit.js` and `scripts/project.js` match PWA-Template.
+
+### Saved data
+- No change. The walkthrough's mark keeps its name, so it doesn't show again by itself.
+
 ## [12.8.0] - 2027-01-01
 
 ### Added

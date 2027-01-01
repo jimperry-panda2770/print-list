@@ -42,3 +42,10 @@ test('code that gets onto the page anyway is blocked from running', async ({ pag
     await fetch('https://example.com/', { method: 'POST', body: 'x' }).catch(() => {}); await new Promise(ok => setTimeout(ok, 300)); return { evil: window.evil, seen };
   }); expect(blocked.evil).toBeUndefined(); for (const rule of ['script-src-attr', 'script-src-elem', 'connect-src', 'frame-src']) expect(blocked.seen, rule).toContain(rule); expect(site.outside).toEqual([]); errors.length = 0; // the browser reports each one it blocks as an error
 });
+
+// The Print guide holds only the app's own words, also when it's opened from a print full of harmful ones.
+test('the Print guide never shows what a person typed', async ({ page, site }) => {
+  await site.open(page, 'Robin', poison(TAG)); await to(page, 'queue'); await page.locator('main li.card.Queued').first().locator('.dots').evaluate(b => b.click());
+  await page.locator('dialog.sheet').getByRole('button', { name: /^How to queue a print/ }).click(); await kit(page).getByRole('button', { name: 'See all on one page' }).click();
+  await harmless(page, 'the guide'); await expect(kit(page)).not.toContainText('data-evil');
+});

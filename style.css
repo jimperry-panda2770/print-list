@@ -446,7 +446,11 @@ html[data-text=xxl] .spot { font-size: .55rem; } html[data-text=xl] .spot { font
 .corner { position: absolute; top: .6rem; right: .6rem; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--act); cursor: pointer; } .corner .ico { width: 1.6rem; height: 1.6rem; stroke-width: 2; }
 dialog:has(> .corner) > h2 { padding-right: 2.9rem; min-height: 2rem; }
 /* Short messages sit above the buttons at the bottom */
-.in { --nav: 4.5rem; } html #ktoast, html #backnote { bottom: calc(var(--nav, 0px) + 1rem + env(safe-area-inset-bottom)); }
+.in { --nav: 4.5rem; } 
 @media (max-width: 480px) { html[data-text=xxl] #ksheet .btn { padding-inline: .2rem; font-size: min(1em, 5.4vw); } }
 @media (max-width: 360px) { html[data-text=xxl] #kfeed .seg label { padding-inline: 0; font-size: .74em; } html[data-text=xxl] #kfeed .foot .btn { padding-inline: 0; font-size: .85em; } html:root[data-text=xxl] #ksheet .seg.vtabs label { padding-inline: 0; font-size: 4.6vw; } }
 @media print { #update, #ksheet, #kfeed, #ktoast, #backnote, .kcard, .bar h1, .rd { display: none !important; } html:root { font-size: 100%; } }
+
+/* The Print guide: our own drawings, and the link that skips a step. */
+#ksheet .gart { display: block; width: 100%; max-width: 22rem; height: auto; margin: .6rem auto 0; }
+#ksheet .linkish { min-height: 2.75rem; min-width: 2.75rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 750; text-align: left; text-decoration: underline; cursor: pointer; }
