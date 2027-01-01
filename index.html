@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="kit.css">
-<link rel="stylesheet" href="working.css"><link rel="stylesheet" href="vote.css">
+<link rel="stylesheet" href="working.css"><link rel="stylesheet" href="back.css"><link rel="stylesheet" href="vote.css">
 <script src="theme.js"></script>
 </head>
 <body>
@@ -22,7 +22,7 @@
 <div id="update" role="status"></div>
 <header class="top">
   <div class="wrap top-row">
-    <p class="brand">Print List</p>
+    <p class="brand" data-safe>Print List</p>
     <div id="who" class="who"></div>
   </div>
 </header>
@@ -32,12 +32,11 @@
   <noscript><p>This app needs JavaScript turned on.</p></noscript>
 </main>
 <dialog id="ksheet" aria-labelledby="sheet-title"></dialog>
-<div id="ktoast" role="status" aria-live="polite"></div>
 <div id="ksay" class="sr" role="status" aria-live="assertive"></div>
 <div id="notice" class="notice" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="version.js"></script>
-<script src="working.js"></script><script src="kit.js"></script>
+<script src="working.js"></script><script src="back.js"></script><script src="kit.js"></script><script src="snapshot.js"></script>
 <script src="google.js"></script>
 <script src="vote.js"></script><script src="app.js"></script>
 </body>

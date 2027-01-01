@@ -42,7 +42,7 @@ const test = base.test.extend({
       // tour: true shows the walkthrough, as on a new phone. more: other things already on the device. at: what comes after the address.
       // Gives back the pretend script, which knows what it was asked and what is saved now.
       async open(page, as = 'Robin', start = shop(), { more = {}, tour = false, at = '' } = {}) {
-        const script = pretend(start, as || undefined); await page.context().route(url => url.href === site.script, route => { const r = script.answer(route.request().postData()); return r === 'offline' ? route.abort() : route.fulfill({ json: r, headers: OPEN }); });
+        const script = pretend(start, as || undefined); await page.context().route(url => url.href === site.script, async route => { const r = await script.answer(route.request().postData()); return r === 'offline' ? route.abort() : route.fulfill({ json: r, headers: OPEN }); });
         await page.context().route('https://accounts.google.com/**', route => route.fulfill({ contentType: 'text/javascript', body: GOOGLE }));
         await page.clock.install({ time: new Date(NOON) }); await page.goto(`${server.url}icon-192.png`);
         await page.evaluate(([k, t, m]) => { if (t) localStorage.setItem(k, t); for (const [n, v] of Object.entries(m)) localStorage.setItem(n, v); }, [KEY, as && JSON.stringify(TOKEN), { 'print-list.version': JSON.stringify(APP.version), ...(tour ? {} : { 'printlist.tour11.Admin.Robin': '1', 'printlist.tour11.Client.Fern': '1', 'printlist.tour11.Client.Moss': '1', 'print-list.tasks': JSON.stringify(Object.fromEntries((APP.tasks || []).map(t => [t.id, 'before']))) }), ...more }]);
@@ -63,13 +63,13 @@ const test = base.test.extend({
 const raw = (page, key) => page.evaluate(k => localStorage.getItem(k), key), saved = async (page, key) => JSON.parse(await raw(page, key));
 const everything = page => page.evaluate(() => ({ ...localStorage }));
 // The app has two kinds of pop-ups: its own, and the kit's for More, Help, What's new and voting.
-const sheet = page => page.locator('dialog[open]:not(.working):not(#ksheet)'), kit = page => page.locator('dialog#ksheet'), busy = page => page.locator('dialog.working'), title = page => page.locator('main h1'), notice = page => page.locator('#notice');
+const sheet = page => page.locator('dialog[open]:not(.working, #ksheet, #kfeed, #leave)'), feed = page => page.locator('dialog#kfeed'), kit = page => page.locator('dialog#ksheet'), busy = page => page.locator('dialog.working'), title = page => page.locator('main h1'), notice = page => page.locator('#notice');
 // The final message covers the screen for a moment. This closes it, the way waiting would.
 const settle = async page => { await page.waitForTimeout(60); await expect(busy(page).and(page.locator('[data-look=on][open]'))).toHaveCount(0, { timeout: 20_000 }); await page.evaluate(() => { if (!Working.on) Working.off(); }); };
 const go = async (page, tab) => { const at = page.locator('nav#nav button', { hasText: tab }); if (await at.count()) return at.click(); await more(page, tab); };
 const more = async (page, name) => { await page.locator('nav#nav [data-key=nav-more]').click(); if (name) await kit(page).locator('.line', { hasText: name }).first().click(); };
 // A button, by its full name, in the open pop-up, or on the screen behind it. Then waits until whatever it does is finished.
-const tap = async (page, name) => { const box = await sheet(page).count() ? sheet(page).last() : await kit(page).isVisible() ? kit(page) : page.locator('body'); await box.getByRole('button', { name, exact: typeof name === 'string' }).first().click(); await settle(page); };
+const tap = async (page, name) => { const box = await feed(page).isVisible() ? feed(page) : await sheet(page).count() ? sheet(page).last() : await kit(page).isVisible() ? kit(page) : page.locator('body'); await box.getByRole('button', { name, exact: typeof name === 'string' }).first().click(); await settle(page); };
 // The three dots on a card, then a choice.
 const dots = async (page, card, choice) => { await page.getByRole('button', { name: `More for ${card}`, exact: true }).first().click(); if (choice) await tap(page, choice); };
 const card = (page, text) => page.locator('main li.card', { hasText: text });
@@ -77,4 +77,4 @@ const card = (page, text) => page.locator('main li.card', { hasText: text });
 // Answers from outside services, made up here. Nothing in a test reaches the real ones.
 const answer = async (page, address, reply) => { const got = []; await page.context().route(`${address}**`, route => { got.push({ url: route.request().url(), body: route.request().postData() }); const r = reply(got.length); return r === 'offline' ? route.abort() : route.fulfill({ json: r, headers: { 'Access-Control-Allow-Origin': '*' } }); }); return got; };
 
-module.exports = { test, expect, APP, ROOT, FOLDER, KEY, raw, saved, everything, sheet, kit, busy, title, notice, settle, go, more, tap, dots, card, answer };
+module.exports = { test, expect, APP, ROOT, FOLDER, KEY, raw, saved, everything, sheet, kit, feed, busy, title, notice, settle, go, more, tap, dots, card, answer };

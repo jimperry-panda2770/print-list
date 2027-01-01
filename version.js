@@ -5,19 +5,34 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.6.1',
+  version: '12.7.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It adds feedback and votes, and gives back only the ideas chosen for the voting list.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
   // The page that lists our public apps. The menu and About this app link to it.
   more: 'https://jimperry-panda2770.github.io/app-list/',
   thanks: 'With thanks to MakerWorld and the designers who share their models there. Print List isn\u2019t connected to MakerWorld or Bambu Lab. Read aloud icon by Microsoft, from Fluent System Icons.',
+  // Settings for the shared kit. The app's own look screen is in app.js, and it needs a signal.
+  buttons: 'k',
+  offline: false,
+  max: 480,
+  leaveOut: '#notice, .skip',
   // Things an update needs the admin to do. The admin sees them when the app opens. Add a url and a name for its button (open) if there's a page to go to.
   tasks: [
     { id: 'google-12', title: 'Set up Google sign-in', go: 'go-settings', open: 'Open Settings', steps: ['Open Your sign-in, tap Edit and add your Google address. Then sign out, and sign in with Google once.', 'Open Clients, tap Edit on each person, and choose Google, a code, or either one.', 'After Google has worked for you, you can turn your PIN off in the same place.'] },
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.7.0', date: 'January 1, 2027', main: 'Your phone’s Back button works, and Feedback is on every screen.', items: [
+      'Your phone’s Back button closes what’s open, or goes back to the first screen. There, press it twice to leave the app.',
+      'If you typed something in a form, Back asks before it’s lost.',
+      'Feedback is on every screen and form, also when signing in. Tap the speech bubble. What you were filling in stays as it was.',
+      'You can add a picture of the screen to your feedback. Names and details in it are covered, and it goes only if you tick the box.',
+      'Replies to your feedback are under More, in My feedback. A number on More tells you when there’s a new one.',
+      'For light or dark, choose System, Light or Dark, under More, in Colors and text size.'
+    ], admin: [
+      'Messages from clients are under More, in All feedback. New ones still show at the top of Review.'
+    ] },
     { version: '12.6.1', date: 'December 31, 2026', main: 'Read aloud stays on your phone, and the largest words fit on small phones.', items: [
       'Read aloud uses only voices stored on your phone, so the words never go over the internet. If your phone has none, the button is hidden.',
       'With the largest words on a small phone, the Help button, the menu at the bottom and the scheduling form fit on the screen.',
