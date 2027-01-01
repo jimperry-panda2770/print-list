@@ -7,6 +7,23 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 12.6.0 were copied from `version.js` when this file was started.
 
+## [12.7.0] - 2027-01-01
+
+### Added
+- The phone's Back button, with `back.js`. It closes what's open, asks before something typed is lost, goes back to the first screen, and needs a second press to leave from there.
+- Feedback on every screen and form, also when signing in and when the list can't load. It opens on top of what's there, and can send another.
+- An optional picture of the screen in feedback, with `snapshot.js`. It is covered except for the fixed words in `FIXED`.
+- The screen and look in feedback, which can be unticked.
+
+### Changed
+- Moved to the shared kit 2.2.3. `olderKit` is gone from `scripts/app-facts.js`. What the older kit's styles held for this app is in `style.css`.
+- The feedback form is the kit's. The admin's list and a client's replies are under More, in All feedback and My feedback.
+- Appearance is called Colors and text size, and says System in place of Match my phone.
+- Help says what feedback sends, including the random number for the phone that it already sent.
+
+### Saved data
+- No change to what is stored, or to what the private script is asked. The app still expects version 7 of its answer.
+
 ## [12.6.1] - 2026-12-31
 
 ### Security

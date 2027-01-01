@@ -5,7 +5,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 **For clients**
 - Share a MakerWorld model, then pick a quantity and color
 - Follow each request from review to printed, or cancel it before it starts printing
-- Send feedback about the app
+- Send feedback about the app from any screen, and see the replies
 
 **For the admin**
 - Approve requests, queue them on a printer, and schedule around quiet time
@@ -20,7 +20,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 - A message that says what's new before each update
 - Clear messages while saving, when it's saved, and if something goes wrong
 
-The version number, update notes and any steps for the admin are in `version.js`. `google.js` shows Google's sign-in button. `kit.js` and `kit.css` are parts shared with our other apps. `vote.js` and `vote.css` are the voting screen, the same in every app that has it.
+The version number, update notes and any steps for the admin are in `version.js`. `google.js` shows Google's sign-in button. `kit.js`, `working.js`, `back.js`, `snapshot.js`, `vote.js` and their styles are the shared kit, the same in every app, and are never edited here: Help, feedback with its covered picture, updates, messages while saving, the phone’s Back button and voting.
 
 ## Checking it
 
@@ -104,6 +104,7 @@ If `version.js` isn't changed, phones keep the old copy.
 
 ## What is and isn't private
 
+- Feedback goes to the people who make the app without a name: stars, comment, version, a random number for the phone, and the screen it came from unless that is unticked. A covered picture of the screen goes only if its box is ticked. The admin gets the comment with the name.
 - The website and the script's address are public. They contain no names, codes or requests.
 - The list only opens with a code. Clients see their own requests, and the admin sees everyone's.
 - Ten wrong codes in a row pause new sign-ins for about 15 minutes. Clients and the admin are counted separately, and anyone already signed in is unaffected.

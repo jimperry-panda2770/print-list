@@ -64,9 +64,27 @@
   function icon(name) {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true');
-    p.setAttribute('d', SVG[name]); s.append(p);
+    s.setAttribute('data-safe', ''); p.setAttribute('d', SVG[name]); s.append(p);
     return s;
   }
+
+  /* ---------- The picture for feedback ---------- */
+  // The app's own words that never change. Only these show in the picture, and only these name a pop-up in feedback. Everything else is covered.
+  // A new heading or button is covered until it's added here. Never add a name, a model, an amount, a date or anything a person typed.
+  const FIXED = new Set(['Loading your list', 'The list did not load', 'Setup is not finished', 'Sign in', 'Who is this?', 'Your code', 'Admin PIN', 'Show', 'Hide', 'Help', 'Put it on your phone', 'Try again', 'Sign out', 'Sign out?', 'Stay signed in',
+    'Add', 'Requests', 'Review', 'Approved', 'Queue', 'Calendar', 'Finished', 'Costs', 'Invoices', 'Search', 'Settings', 'More', 'My requests', 'To review', 'Print queue', 'Quick list', 'All feedback', 'My feedback', 'Colors and text size', 'Add a print', 'Add a request', 'New invoice',
+    'For you to do', 'What\u2019s new', 'Vote on ideas', 'More of our apps', 'About this app', 'Refresh the list', 'Finish setting up', 'Continue setup', 'Hide this', 'Canceled by clients', 'OK, got it', 'Print requests', 'New reply', 'Show me how', 'Later',
+    'Approve', 'Approve all', 'Preview', 'Queued', 'Scheduled', 'Printing', 'Printed', 'Failed', 'Change', 'Back to review', 'Print again', 'Mark as printed', 'Mark printed', 'Mark all printed', 'Mark batch printed', 'Print failed', 'Batch failed', 'Start printing', 'Copy number', 'Copy', 'Choose printer', 'Change printer', 'Schedule', 'Change time', 'Change order', 'Print next', 'Printers that work', 'Add estimate', 'Change estimate', 'Change status', 'Back to Approved', 'Cancel', 'Cancel request', 'Delete', 'No thanks', 'Fix name', 'License', 'What fits next', 'Could start sooner', 'Move',
+    'To review', 'Waiting for review', 'Canceled', 'Declined', 'Not this time', 'Failed, will try again', 'It\u2019s printing', 'It\u2019s printed', 'Print failed, needs queuing again', 'Needs cost', 'Time conflict', 'In quiet time', 'Past its date', 'New', 'Sent', 'Planned', 'Done', 'Not now',
+    'For', 'Quantity', 'Color', 'Print number', 'Print time', 'Printed before', 'Your cost', 'Invoice', 'Also wanted by', 'Printer', 'When', 'Quiet time', 'Can also use', 'Batch', 'Copies', 'Client', 'Created', 'Total due', 'Paid', 'Cost',
+    'Filter', 'Clear filters', 'Status', 'Month', 'List', 'This month', 'Printer times', 'Search older prints', 'Name or number', 'Search my requests', 'Reply', 'Send feedback', 'Tick all', 'Undo', 'Clear', 'Just marked printed',
+    'Find a print on MakerWorld', 'MakerWorld link', 'Paste link', 'Who is it for?', 'Name', 'How many?', 'Note (optional)', 'Add to Approved', 'Send request',
+    'Enter cost', 'Reopen', 'Breakdown', 'Download (CSV)', 'Create invoice', 'Open', 'Mark paid', 'Mark unpaid', 'Void', 'Packing slip', 'Print or save as PDF', 'Back to invoices', 'Prints', 'Discount ($)', 'Extra charge ($)', 'How will they get it?', 'Printed from', 'Printed through',
+    'Your sign-in', 'Printers', 'Clients', 'What you use', 'Scheduling', 'Rates', 'Memberships', 'Company', 'Run as a business', 'Edit', 'Edit rates', 'Edit company', 'Edit setup', 'Turn on', 'Turn off', 'New code', 'Retire', 'Bring back', 'Remove', 'Retired', 'Turned off', 'Mark unavailable', 'Available again', 'Change time off', 'Cancel time off', 'Add a printer', 'Add a client', 'Add a membership', 'Make', 'Model', 'Print type', 'Most copies', 'Right now', 'Price', 'Expected hours', 'Average watts', 'Contact', 'Billing', 'Google', 'PIN',
+    'Color theme', 'Light or dark', 'Text size', 'Contrast', 'Approve these requests?', 'Add a printer first', 'Already on your list', 'Edit membership', 'Their code', 'Company and payments', 'Which printer?', 'More options', 'Estimated print time', 'Close', 'Save', 'Save changes', 'Save printer', 'Save client', 'Save rates', 'Save order', 'Save status', 'Save estimate', 'Add to queue', 'Finalize cost', 'Save for later', 'Skip', 'Next', 'Back', 'Finish later', 'Keep it', 'Keep the old one', 'Make a new code', 'Delete this feedback?', 'Your device', 'Install now',
+    'Are these complete, or still printing?', 'Is this complete, or still printing?', 'Finished', 'Still printing', 'It failed', 'All finished', 'Your printers', 'Your rates', 'Your clients', 'What do you want to use?', 'Good start', 'You\u2019re ready', 'Walkthrough', 'Run setup']);
+  // Marks what may show, by comparing whole texts. A choice that can be ticked stays covered, because a tick can be private.
+  function markFixed(root) { for (const el of root.querySelectorAll('button, .btn, h1, h2, h3, h4, label:not(:has(input)), legend, summary > h2, .slim > strong, dt, .badge, .legend .chip, .spot > span:last-child, .line > span')) if (FIXED.has(el.textContent.trim())) el.setAttribute('data-safe', ''); }
 
   /* ---------- Saving: working.js covers the screen so nothing else can be tapped until it finishes ---------- */
   const cover = {
@@ -117,14 +135,13 @@
 
   const shared = new URLSearchParams(location.search);
   const sharedText = ['url', 'text', 'title'].map((k) => shared.get(k)).filter(Boolean).join(' ').slice(0, 2000);
-  if (location.search) history.replaceState(null, '', location.pathname);
+  if (location.search) history.replaceState(history.state, '', location.pathname);
   let shareMissed = false;
   if (sharedText) {
     const f = readLink(sharedText);
     if (f) { const name = f.name || titleIn(shared.get('title')) || titleIn(shared.get('text')); saveDraft({ id: newId(), link: linkFor(f), name, guess: name }); tab = 'add'; } else { shareMissed = true; tab = 'add'; }
   }
 
-  let note = null, noteFrom = ''; // feedback being typed, and the screen it was started from
 
   /* ---------- Talking to the Google Sheet ---------- */
   async function api(action, body = {}) {
@@ -163,7 +180,7 @@
   }
   function signOut(message) {
     self.ROLE = ''; GoogleIn.forget();
-    note = null; Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
+    Q = { text: '', older: null }; ticked.clear(); justDone = []; token = null; data = null; paper = null; draftInvoice = null; lastJson = ''; tab = draft ? 'add' : null;
     box.set(localStorage, 'token', null); box.set(sessionStorage, 'token', null);
     Working.off();
     document.querySelectorAll('dialog').forEach((d) => d.close());
@@ -211,8 +228,8 @@
     const out = await api('list').catch(() => null);
     if (!out || at !== saves || !token) return false;
     try { take(out); } catch { return false; }
-    const typing = tab === 'add' || draftInvoice || /^(by-|f-fb|q$)/.test((document.activeElement || {}).id || '') || formOpen();
-    if (before !== lastJson) { drawNav(); if (!typing) show(); }
+    const typing = tab === 'add' || draftInvoice || /^(by-|q$)/.test((document.activeElement || {}).id || '') || formOpen();
+    if (before !== lastJson) { drawNav(); markFixed(document.body); if (!typing) show(); }
     return true;
   }
   async function refresh(silent) {
@@ -231,7 +248,7 @@
   }
 
   function signIn(message) {
-    $('nav').hidden = true; $('who').replaceChildren(); document.body.classList.remove('in');
+    $('nav').hidden = true; topOnly(); document.body.classList.remove('in');
     const problem = h('p', { class: 'problem', role: 'alert', hidden: !message }, message || '');
     const code = h('input', { id: 'code', type: 'password', autocomplete: 'current-password', autocapitalize: 'none', spellcheck: 'false', required: true, 'aria-describedby': 'code-err' });
     const err = h('p', { class: 'err', id: 'code-err' });
@@ -264,7 +281,7 @@
         if (ex.code === 'code' && bad) bad(ex.message); else { problem.textContent = ex.message; problem.hidden = false; }
       } finally { cover.off(); busy = false; go.removeAttribute('aria-disabled'); }
     };
-    const google = h('div', { class: 'gbtn' });
+    const google = h('div', { class: 'gbtn', 'data-private': true });
     const form = h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault();
       if (busy) return;
@@ -277,6 +294,7 @@
       h('label', { class: 'check' }, keep, 'Keep me signed in on this device'),
       h('div', { class: 'row' }, go, btn('Help', helpSheet, '', { 'data-key': 'help' }), installed() ? null : btn('Put it on your phone', installDialog, '', { 'data-key': 'install' })));
     screen('Sign in', problem, draft && !message ? h('p', { class: 'found' }, 'Your link is saved. Sign in to add it.') : null, google, h('p', { class: 'or' }, 'or use a code'), form).focus();
+    markFixed(document.body); Back.need(depth());
     GoogleIn.show(google, GOOGLE_CLIENT, (credential) => enter('google', { credential }));
   }
 
@@ -321,10 +339,15 @@
   // The bar at the bottom has the everyday screens. Everything else is under More.
   const BAR = { Admin: ['review', 'approved', 'queue', 'add'], Client: ['add', 'mine', 'calendar'] };
   const waitingOn = (key) => (key === 'costs' ? needCost().length : key === 'queue' ? new Set(allPrints().filter((x) => x.p.status !== 'Printed').map((x) => x.p.group)).size
-    : key === 'review' ? data.items.filter(inTab.review).length + newFeedback().length : key === 'approved' ? data.items.filter(inTab.approved).length : 0);
+    : key === 'review' ? data.items.filter(inTab.review).length + newFeedback().length : key === 'approved' ? data.items.filter(inTab.approved).length : key === 'feedback' ? fresh() : 0);
   function openTab(key) {
     tab = key; paper = null; draftInvoice = null; F = {}; if (data.me.role !== 'Admin') Q = { text: '', older: null }; filterOpen = false; chosen = ''; show(true);
   }
+  const tool = (name, fn, on, key) => h('button', { type: 'button', class: 'tool', 'aria-label': name, title: name, 'aria-current': on ? 'page' : null, 'data-key': key, onclick: fn }, icon(name));
+  // The speech bubble. The kit opens the form on top of whatever is on the screen.
+  const talkTool = () => h('button', { type: 'button', class: 'tool', 'aria-label': 'Feedback', title: 'Feedback', 'data-key': 'nav-feedback', 'data-k': 'feedback' }, icon('Feedback'));
+  // Before anyone is signed in, the top has only Feedback
+  const topOnly = () => $('who').replaceChildren(h('div', { class: 'tools' }, talkTool()));
   function drawNav() {
     const nav = $('nav'), admin = data.me.role === 'Admin', bar = tabs().filter(([k]) => BAR[data.me.role].includes(k)).sort((a, b) => BAR[data.me.role].indexOf(a[0]) - BAR[data.me.role].indexOf(b[0]));
     const at = (key, label, n, fn, on) => h('button', { type: 'button', class: 'spot', 'data-key': 'nav-' + key, 'aria-label': label + (n ? ', ' + n : ''), 'aria-current': on, onclick: fn },
@@ -332,14 +355,10 @@
     nav.hidden = false;
     document.body.classList.add('in');
     nav.replaceChildren(...bar.map(([key, label]) => at(key, label === 'My requests' ? 'Requests' : label, waitingOn(key), () => openTab(key), tab === key ? 'page' : tab === 'quick' && key === 'approved' ? 'true' : null)),
-      at('more', 'More', 0, moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search', 'feedback'].includes(tab) ? 'true' : null));
+      at('more', 'More', data.me.role === 'Admin' ? 0 : fresh(), moreSheet, !bar.some(([k]) => k === tab) && !['quick', 'search'].includes(tab) ? 'true' : null)); // new feedback already counts on the admin's Review
     // Icons to save room. The name of each one is read aloud, and shows when a mouse rests on it.
-    const tool = (name, fn, on, key, extra = '') => h('button', { type: 'button', class: 'tool', 'aria-label': name + extra, title: name + extra, 'aria-current': on ? 'page' : null, 'data-key': key, onclick: fn }, icon(name), extra ? h('span', { class: 'dot-new', 'aria-hidden': 'true' }) : null);
-    const fresh = !use('feedback') ? 0 : admin ? newFeedback().length : unread().length;
     $('who').replaceChildren(h('span', { class: 'me' }, data.me.name), h('div', { class: 'tools' },
-      admin ? tool('Search', () => openTab('search'), tab === 'search', 'nav-search') : null,
-      use('feedback') ? tool('Feedback', () => { if (tab !== 'feedback') noteFrom = tab; tab = 'feedback'; show(true); }, tab === 'feedback', 'nav-feedback', fresh ? ', ' + fresh + ' new' : '') : tool('Feedback', () => Kit.ACTIONS.feedback(), false, 'nav-feedback'),
-      tool('Help', helpSheet, false, 'help')));
+      admin ? tool('Search', () => openTab('search'), tab === 'search', 'nav-search') : null, talkTool(), tool('Help', helpSheet, false, 'help')));
   }
   // A list of choices that slides up from the bottom. Each choice closes it first, then does its job.
   function sheet(title, choices, cls = '') {
@@ -354,9 +373,10 @@
     const admin = data.me.role === 'Admin', n = (k) => (waitingOn(k) ? waitingOn(k) + ' waiting' : ''), todo = Kit.openTasks().length;
     const line = (pic, label, act, fn, now = '') => { if (fn) Kit.ACTIONS[act] = () => { Kit.close(); fn(); }; return Kit.row(pic, label, act, now); };
     Kit.open('More', '<div class="menu">' + [...tabs().filter(([k]) => !BAR[data.me.role].includes(k) && k !== 'search').map(([k, label]) => line(k, label, 'go-' + k, () => openTab(k), n(k))),
+      use('feedback') ? line('Feedback', admin ? 'All feedback' : 'My feedback', 'go-feedback', () => openTab('feedback'), fresh() ? fresh() + ' new' : '') : '',
       admin ? line('Settings', 'Settings', 'go-settings', () => openTab('settings')) : '', admin ? line('review', 'For you to do', 'tasks', null, todo ? todo + ' waiting' : 'Nothing') : '',
-      line('look', 'Appearance', 'go-look', () => openTab('look'), LOOKS[LOOK.get().look][0]), line('news', 'What’s new', 'news', null, APP.version), Vote.mark(line('talk', 'Vote on ideas', 'vote')), line('apps', 'More of our apps', 'apps'), line('info', 'About this app', 'credits'),
-      line('refresh', 'Refresh the list', 'go-refresh', () => refresh()), line('Sign out', 'Sign out', 'go-out', signOutDialog)].join('') + '</div>');
+      line('look', 'Colors and text size', 'go-look', () => openTab('look'), LOOKS[LOOK.get().look][0]), line('news', 'What’s new', 'news', null, APP.version), Vote.mark(line('talk', 'Vote on ideas', 'vote')), line('apps', 'More of our apps', 'apps'), line('info', 'About this app', 'credits'),
+      line('refresh', 'Refresh the list', 'go-refresh', () => refresh()), line('Sign out', 'Sign out', 'go-out', signOutDialog)].join('') + '</div>'); markFixed(Kit.sheet);
   }
 
   // Redraws the current screen. Keeps the keyboard and screen reader position unless moveFocus is set.
@@ -387,7 +407,7 @@
         ? (a, b) => b.updated.localeCompare(a.updated) : tab === 'mine'
           ? (a, b) => b.added.localeCompare(a.added) : (a, b) => a.added.localeCompare(b.added));
       const admin = data.me.role === 'Admin', by = { ...(admin ? { client: (i) => i.person } : {}), ...(tab === 'mine' || tab === 'finished' ? { status: (i) => overall(i).textContent } : {}), date: (i) => localDay(tab === 'finished' ? i.updated : i.added) };
-      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'mine' ? offNotice(false) : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
+      h1 = screen(title, tab === 'review' ? setupCard() : null, tab === 'mine' ? offNotice(false) : null, tab === 'mine' && fresh() ? slim('New reply', 'to your feedback', () => openTab('feedback'), 'toreply') : null, tab === 'review' || tab === 'approved' ? stoppedPanel() : null, tab === 'review' ? feedbackPanel() : null, tab === 'approved' && quickRows().length ? slim('Quick list', quickRows().length + (quickRows().length === 1 ? ' print by number' : ' prints by number'), () => { tab = 'quick'; show(true); }, 'toquick') : null, ...(tab === 'mine' && (items.length > 3 || data.older) ? searchBox : (list) => list)(filtered(items, by, tab === 'finished' ? 'Finished' : 'Added', 'requests', (list) => (list.length ? [tab === 'review' && list.length > 1 ? slim('Approve all', list.length + ' requests', () => approveDialog(list), 'approveall') : null, h('ul', { class: 'list', role: 'list' }, list.map((i) => card(i)))] : h('div', { class: 'empty' }, h('p', {}, none))))));
       withTools(h1);
     }
     titled(h1);
@@ -395,6 +415,7 @@
     if (back) back.focus();
     else if (moveFocus || inMain) h1.focus();
     if (moveFocus) window.scrollTo(0, 0);
+    markFixed(document.body); Back.need(depth());
   }
 
   function paint(el, colorName) {
@@ -600,6 +621,7 @@
   const seenKey = () => 'feedback.' + data.me.name;
   // A client's items that were answered since they last looked
   const unread = () => data.feedback.filter((f) => f.status !== 'New' && f.updated > (box.get(localStorage, seenKey()) || ''));
+  const fresh = () => (!use('feedback') ? 0 : data.me.role === 'Admin' ? newFeedback().length : unread().length);
   const FB_WORD = { New: 'Sent', Planned: 'Planned', Done: 'Done', 'Not now': 'Not now' };
   function noteCard(f, ...buttons) {
     const admin = data.me.role === 'Admin';
@@ -607,33 +629,12 @@
       h('p', { class: 'said' }, f.message), f.reply ? h('p', { class: 'said reply' }, h('strong', {}, mineToo(f) ? 'Note: ' : admin ? 'Your reply: ' : 'Reply: '), f.reply) : null,
       h('p', { class: 'hint' }, (f.added ? day(localDay(f.added)) : '') + (admin && f.screen ? ', from ' + f.screen : '') + (admin && f.app ? ', version ' + f.app : '')), buttons.length ? h('div', { class: 'row' }, buttons) : null);
   }
+  // What was sent, and the answers. The form itself is the kit's, and opens from the speech bubble on every screen.
   function feedbackScreen() {
-    const admin = data.me.role === 'Admin';
-    note = note || { id: newId(), kind: 'Idea', message: '' };
-    const now = data.feedback.reduce((m, f) => (f.status !== 'New' && f.updated > m ? f.updated : m), '');
+    const admin = data.me.role === 'Admin', now = data.feedback.reduce((m, f) => (f.status !== 'New' && f.updated > m ? f.updated : m), '');
     if (!admin && unread().length) { box.set(localStorage, seenKey(), now); drawNav(); }
-    const words = field({ id: 'fb', label: 'Your message (optional with stars)', kind: 'area', max: 480, value: note.message, key: 'fb', hint: (admin ? 'Your own ideas and problems to fix, kept with everyone else’s.' : 'What would make Print List better for you?') + ' Leave out names and prices.' });
-    words.input.addEventListener('input', () => { note.message = words.input.value; });
-    const pick = (v) => { const i = h('input', { type: 'radio', name: 'fbkind', value: v, 'data-key': 'fb-' + v, onchange: () => { note.kind = v; } }); i.checked = note.kind === v; return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, v)); };
-    const go = h('button', { type: 'submit', class: 'btn main', 'data-key': 'fbgo' }, admin ? 'Save feedback' : 'Send feedback');
-    const label = (TABS[data.me.role].find(([k]) => k === noteFrom) || ['', { help: 'Help', settings: 'Settings', quick: 'Quick list' }[noteFrom] || ''])[1];
-    const had = Kit.store.get('stars') || 0, told = h('output', {}, had ? Kit.WORDS5[had] : 'Tap a star'), err = h('p', { class: 'problem', role: 'alert', hidden: true });
-    note.stars = note.stars || had;
-    const stars = h('fieldset', { class: 'starline' }, h('legend', {}, 'How do you like the app?'), [1, 2, 3, 4, 5].map((n) => {
-      const i = h('input', { type: 'radio', name: 'stars', value: String(n), 'data-key': 'star-' + n, onchange: () => { note.stars = n; told.textContent = Kit.WORDS5[n]; } }); i.checked = n === note.stars;
-      return h('label', {}, i, h('span', { class: 'sr' }, n + (n === 1 ? ' star: ' : ' stars: ') + Kit.WORDS5[n]), make(Kit.icon('star')));
-    }), told);
-    return screen('Feedback', h('form', { novalidate: true, onsubmit: async (e) => {
-      e.preventDefault();
-      const text = note.message.trim(), rated = note.stars !== had;
-      err.hidden = !!(text || rated); err.textContent = err.hidden ? '' : note.stars ? 'Change your stars or write a message.' : 'Tap a star or write a message.';
-      if (!err.hidden) return;
-      if (!text) { const n = note.stars; note = null; cover.on('Sending…'); await Kit.sendRating({ stars: n }); show(true); cover.done('Thank you for the stars.'); return; }
-      const copy = { stars: note.stars, kind: note.kind, comment: text };
-      const out = await act(go, 'feedback', { id: note.id, kind: note.kind, message: note.message, screen: label, app: APP.version });
-      if (out) { Kit.sendRating(copy); note = null; show(true); cover.done(admin ? 'Feedback saved.' : 'Feedback sent. Thank you.'); }
-    } }, stars, h('fieldset', {}, h('legend', {}, 'What kind is it?'), h('div', { class: 'choices' }, ['Idea', 'Problem', 'Question', 'Comment'].map(pick))), words.el, err, h('div', {}, go), h('p', { class: 'hint' }, 'A copy goes to the people who make the app: your stars, message and version, with no name.')),
-      ...(admin ? inbox() : [h('h2', { class: 'group' }, 'My feedback'), data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'What you send shows here, with any reply. Other clients can’t see it.')]));
+    return screen(admin ? 'All feedback' : 'My feedback', h('p', { class: 'hint' }, admin ? 'What you and your clients wrote about the app. Clients never see yours.' : 'What you wrote about the app, with any reply. Other clients can\u2019t see it.'),
+      h('div', { class: 'row bottom-gap' }, btn('Send feedback', null, 'main', { 'data-k': 'feedback', 'data-key': 'fbnew' })), ...(admin ? inbox() : [data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f))) : h('p', { class: 'hint' }, 'Nothing yet.')]));
   }
   function answerForm(f) {
     const own = mineToo(f);
@@ -645,8 +646,7 @@
   // Every message, for the admin
   function inbox() {
     const b = (f, text, key, fn) => btn(text, fn, '', { 'aria-label': text + ', ' + f.kind + ' from ' + (mineToo(f) ? 'you' : f.person), 'data-key': 'fs' + key + '-' + f.id });
-    return [h('h2', { class: 'group' }, 'All feedback' + (data.feedback.length ? ' (' + data.feedback.length + ')' : '')),
-      data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f, b(f, mineToo(f) ? 'Change status' : f.status === 'New' ? 'Reply' : 'Change', 'r', () => answerForm(f)), b(f, 'Delete', 'x', () => dropNote(f)))))
+    return [data.feedback.length ? h('ul', { class: 'list', role: 'list' }, data.feedback.map((f) => noteCard(f, b(f, mineToo(f) ? 'Change status' : f.status === 'New' ? 'Reply' : 'Change', 'r', () => answerForm(f)), b(f, 'Delete', 'x', () => dropNote(f)))))
         : h('p', { class: 'hint' }, 'Nothing yet. What you and your clients write shows here.')];
   }
   // New feedback, at the top of the admin's first screen
@@ -655,7 +655,7 @@
     if (!list.length) return null;
     const one = (f) => {
       const b = (text, key, fn, cls) => btn(text, fn, cls, { 'aria-label': text + ', ' + f.kind + ' from ' + f.person, 'data-key': 'fb' + key + '-' + f.id });
-      const set = (status) => (e) => act(e.currentTarget, 'answer', { id: f.id, status }, 'Marked ' + status + '. It’s on the Feedback screen.');
+      const set = (status) => (e) => act(e.currentTarget, 'answer', { id: f.id, status }, 'Marked ' + status + '. It’s under More, in All feedback.');
       return noteCard(f, b('Reply', 'r', () => answerForm(f), 'main'), b('Planned', 'p', set('Planned')), b('Done', 'd', set('Done')), b('Not now', 'n', set('Not now')));
     };
     return h('section', { class: 'notes' }, h('h2', { class: 'group' }, 'New feedback (' + list.length + ')'), h('ul', { class: 'list', role: 'list' }, list.map(one)), h('h2', { class: 'group' }, 'Print requests'));
@@ -1356,9 +1356,11 @@
   }
 
   /* ---------- Dialogs ---------- */
+  // The speech bubble in the corner of a form. It comes last, so the first box still gets the focus.
+  const talkCorner = () => make(Kit.talkBtn('corner'));
   function dialog(title, ...kids) {
     const from = document.activeElement && document.activeElement.getAttribute('data-key');
-    const d = h('dialog', { 'aria-labelledby': 'dlg-title' }, h('h2', { id: 'dlg-title' }, title), ...kids);
+    const d = h('dialog', { 'aria-labelledby': 'dlg-title' }, h('h2', { id: 'dlg-title' }, title), ...kids, talkCorner());
     d.addEventListener('close', () => {
       d.remove();
       if (d.picked) return; // a choice was made in a menu, and it takes over from here
@@ -1366,7 +1368,7 @@
       const again = from && document.querySelector('[data-key="' + CSS.escape(from) + '"]');
       if (again) again.focus(); else if (data) { const t = document.querySelector('h1'); if (t) t.focus(); }
     });
-    document.body.append(d);
+    document.body.append(d); markFixed(d);
     d.showModal();
     lift($('notice')); // keeps a message that just appeared above this form
     return d;
@@ -2233,12 +2235,12 @@
   const HELP = {
     quick: ['Quick list', ['Every approved print is here in order of its print number.', 'Copy puts the number on your clipboard, ready for Bambu Handy.', 'Tap a printer to put the print in its queue. Tap another one to switch.', 'Tap Printed when it’s done. Undo is at the bottom of the page.', 'Tick several to do them together.', 'Costs aren’t asked for here. They wait on the Costs screen.', 'To hold a time or show a print as printing, use Queue.']],
     search: ['Search', ['Type part of a name or a print number, or paste a MakerWorld link.', 'Results are grouped by model, so you can see every time it was asked for and where each one is now.', 'Go to opens the screen that request is on, right at its card.', 'If you have a lot of finished prints, Search older prints looks further back in your Google Sheet.']],
-    adminnotes: ['Feedback', ['The speech bubble at the top opens this. A yellow dot means a client wrote something new.', 'Tap 1 to 5 stars, or note your own ideas, problems, questions and comments about the app. Clients never see those.', 'Everything you and your clients write is listed below it. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, clients can still send stars and ideas about the app, but there are no replies here.']],
-    feedback: ['Feedback', ['Give the app 1 to 5 stars, suggest a change, report a problem, ask a question or just leave a comment.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show under My feedback. The Feedback button tells you when there’s something new.']],
+    adminnotes: ['All feedback', ['The speech bubble, on every screen and form, sends stars, ideas, problems, questions and comments about the app. It opens on top, so nothing you’re filling in is lost.', 'Everything you and your clients write is listed here, under More. Clients never see yours. Reply, change the status, or delete it.', 'New messages from clients also show at the top of Review.', 'If you turn feedback off in Settings, clients can still send stars and ideas about the app, but there are no replies here.']],
+    feedback: ['My feedback', ['The speech bubble, on every screen and form, lets you give the app 1 to 5 stars, suggest a change, report a problem, ask a question or just leave a comment.', 'You can add a picture of the screen. Names and details in it are covered, and you can look at it first.', 'To ask for a print, use Add instead.', 'Your message goes to the person who runs the printers. Other clients can’t see it.', 'Replies show here, under More, in My feedback. A number on More tells you when there’s something new.']],
     signin: ['Signing in', ['Tap Sign in with Google and choose your own account. It works once the person who runs the printers has added your Google address.', 'If Google says a parent needs to approve, ask yours. That happens with accounts a parent manages.', 'To use a code instead, choose Client, or Admin if you run the printers. Then type your code.', 'Forgot your code? Ask the person who runs the printers for a new one.', 'After too many wrong codes, sign-in pauses for about 15 minutes.', 'On a shared device, untick “Keep me signed in”.']],
     mine: ['My requests', ['Everything you asked for is here, with where it is now.', 'Once you have more than a few, a search box finds one by name or number.', '“Waiting for review” means nobody has looked at it yet. You can still change or cancel it.', 'If it says “Model” and a number, tap its three dots, then Fix name, to give it its real name.', 'Tap a print’s name to see everything about it. The three dots hold Change and Cancel request.', 'Cancel request works until a copy starts printing. Copies that are already printing or printed are still yours.', 'When a print finishes, you can tap Mark as printed.', 'Preview opens the model on MakerWorld.']],
     add: ['Add', ['If a printer is down for maintenance, a notice says so and until when. You can still ask, and your request waits.', 'Find a print on MakerWorld opens the site so you can look around. What you typed here stays put.', 'In MakerWorld, open a model, tap Share and pick Print List. Or copy the link and tap Paste link.', 'You can also type just the print number.', 'Links copied in Bambu Handy have only the number, with no name. Share or copy from MakerWorld itself to get the name too.', '“As shown” means the colors in the model’s pictures. Pick another color if you want.', 'If you leave before sending, what you typed is still here when you come back.']],
-    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. The speech bubble at the top has all of it.']],
+    review: ['Review', ['New requests wait here. Preview the model, then Approve it or say No thanks.', 'Approve all lists everything on the screen first, so you can untick any you’re not ready for.', 'Tap a print’s name to see everything about it. The three dots hold the other choices: Change, License and No thanks.', 'If a request came in as just a number, Fix name is under its three dots. Tap Preview, copy the link from MakerWorld, then paste it there. You can add the print time in the same place.', 'The print time is for one copy. When you queue it, the app multiplies it by the number of copies in each print, and you can change that.', 'License says whether you may charge for this model. It starts as Unlicensed, which is never charged.', 'Printed before shows if this model was already printed for anyone. It goes by the print number, so a different name doesn’t matter.', 'New feedback from clients shows at the top. Reply, or mark it Planned, Done or Not now. All of it is under More, in All feedback.']],
     approved: ['Approved', ['These are approved but not on a printer yet.', 'Quick list shows them all by number, so you can pick printers and mark them printed with one tap each.', 'Tap Queue to choose a printer. Larger orders split into batches for you.', 'In the Queue form, More options has the batch size, and the other printers that would work. The app remembers those for each model.', 'The three dots on a card hold Change, License, Back to review and Cancel.', 'Failed copies come back here so you can queue them again.', 'Cancel stops the copies that aren’t on a printer yet. The client sees that it was canceled, and your reason if you give one.']],
     queue: ['Queue', ['A printer that\u2019s unavailable shows at the top. Tap Available again when it\u2019s ready. Mark one unavailable in Settings, under Printers.', 'Copy number, then paste it into the search in Bambu Handy to start the print.', 'Tap Start printing, then Mark printed when it’s done. The app then asks for the cost.', 'If the printer still has a print marked as printing, the app asks whether that one finished or failed before it starts yours.', 'When you open the app and a print is past its estimate, or has been going for 4 hours with no estimate, the app asks if it’s complete. Still printing means it won’t ask about that one again for an hour.', 'Queued prints are numbered for each printer, and number 1 is next. Tap Change order to move them, or Print next, under the three dots, to put one first. New prints go to the end. Scheduled prints go by their time instead.', 'Schedule, under the three dots, holds the printer for the print’s estimated time, so nothing else can be booked then. Nothing starts by itself.', 'Use next open time finds the first gap that’s long enough.', '“Time conflict” means two prints overlap. Change one of the times.', 'Cancel stops the copies on that card that aren’t printed yet. To only take them off the printer, use Back to Approved instead. Both are under the three dots.', 'Tap What fits next to see each printer’s next free time and the longest queued print that fits in it. Add estimates so the app can check them.', 'Could start sooner lists prints that would start sooner on a different printer. Nothing moves until you tap Move and save.', 'Prints can’t be scheduled into quiet time unless you tick “Allow during quiet time” for that one.', 'Tap a print’s name to see everything about it. The three dots hold Schedule, Preview, printer changes and moving a print back.']],
     calendar: ['Calendar', ['Scheduled prints appear on their day, printing ones on today, and printed ones on the day they finished.', 'Each color also has its own icon and word. Tap a day to see its prints.', 'Tapping a day also shows when each printer is busy.', 'List shows the same month as text.', 'Prints without a day are under No date yet.']],
@@ -2246,10 +2248,10 @@
     costs: ['Costs', ['Needs cost lists prints that finished without a cost. Clients never see costs.', 'You need the print time and grams, which the slicer shows. Your saved rates fill in the rest.', 'Reopen changes a finalized cost, unless it’s on an invoice.', 'Download makes a spreadsheet of the finalized costs you see.']],
     invoices: ['Invoices', ['Pick a client and dates, then the prints to include.', 'An invoice can also be shown as a packing slip.', 'Until your business setup is finished, charges are crossed out and nothing is due.', 'Void keeps the record and frees its prints for another invoice.']],
     settings: ['Settings', ['Tap a section to open it.', 'Mark unavailable, under Printers, is for maintenance, repairs or running out of filament. Add a start and an end if you know them. Clients see a notice when they add a request.', 'What you use turns the calendar, costs, invoices and feedback on or off. Off only hides them.', 'Each printer has a limit for copies in one print. It starts at 10, the same as Bambu Handy.', 'Retire a printer or turn off a client instead of deleting them. Past records stay.', 'Each client signs in with Google, a code, or either one. Choose under Clients, Edit. Only people you list can get in.', 'Your sign-in has your own Google address. Your PIN stays on until Google has worked once.', 'New code signs that client out everywhere and gives them a new code.', 'New rates apply to new costs. Finalized ones don’t change.', 'Scheduling sets how long to leave between prints, and your quiet time.']],
-    look: ['Appearance', ['Pick a color theme, including Fantastic, and whether the app is light, dark or matches your phone.', 'There are four text sizes, and a high contrast choice.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
-    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The button beside each title, a letter A with sound waves, reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, More of our apps, and About this app.', 'If you don’t open the app for 30 days, it asks you to sign in again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
+    look: ['Colors and text size', ['Pick a color theme, including Fantastic. For light or dark, choose System to match your phone, Light or Dark.', 'There are four text sizes, and a high contrast choice.', 'It changes right away, and only for you. Nobody else’s app changes.', 'It’s saved on this phone. On another phone, pick it again.', 'Status colors stay the same in every theme.']],
+    app: ['Using the app', ['The buttons at the bottom switch screens. More has the rest, with Refresh and Sign out.', 'On a print, the buttons are what you’d usually do next. Tap its name for the details, or the three dots for everything else.', 'Filter, next to a screen’s title, narrows the list.', 'Your phone’s Back button closes what’s open, and asks first if you typed something. From another screen it goes back to the first one. There, press it twice to leave.', 'Put it on your phone, in Help, has the steps for your device.', 'If Print List isn’t in the Share menu, remove the app and install it again.', 'The button beside each title, a letter A with sound waves, reads the screen aloud with your phone’s own voice. It only reads when you tap it.', 'When a new version is ready, a message at the top shows your version, the new one and the main change. Nothing changes until you tap Update now.', 'More has What’s new, with every earlier change, More of our apps, and About this app.', 'If you don’t open the app for 30 days, it asks you to sign in again.', 'While something is saving, the screen waits so nothing gets tapped by mistake. A green message means it saved. A red one says what went wrong, and stays until you close it.', 'Keep the app open until “Saving” goes away.', 'The list updates by itself about every 45 seconds. Refresh the list, under More, does it now.']],
   };
-  const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'If you sign in with Google, the app uses only your email address, to check that you’re on the list. It can’t see your mail, files or contacts.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, message and the app’s version. The copy that leaves this app never has your name.', Vote.privacy, 'There are no ads or tracking.']];
+  const PRIVACY = ['Privacy', ['Names, requests and codes are kept in the private records of the person who runs the printers. Clients see only their own requests.', 'If you sign in with Google, the app uses only your email address, to check that you’re on the list. It can’t see your mail, files or contacts.', 'This phone keeps your sign-in, your theme, your star rating and anything you haven’t sent yet.', 'Feedback sends your stars, your comment, the app’s version and a random number for your phone to the people who make the app. That copy never has your name.', 'It can also say which screen and look you were using. You see those words first, and can untick them.', 'A picture of the screen goes only if you tick its box. Names, prints, prices and dates in it are covered, and you can see all of it first.', Vote.privacy, 'There are no ads or tracking.']];
   function helpSheet() {
     const admin = data && data.me.role === 'Admin', key = tab === 'feedback' && admin ? 'adminnotes' : tab;
     const pages = !data ? ['signin'] : [...tabs().map(([k]) => k), ...(admin ? ['quick', 'settings'] : []), ...(use('feedback') ? [admin ? 'adminnotes' : 'feedback'] : []), 'look', 'app'], here = pages.includes(key) ? key : pages[0];
@@ -2257,7 +2259,7 @@
     const list = [here, ...pages.filter((k) => k !== here)].map((k, i) => [HELP[k][0] + (i || !data ? '' : ' (this screen)'), HELP[k][1]]).concat([...(data ? [Vote.topic('Open More, then Vote on ideas.').map((x, i) => i ? x.map((t) => t.replace(/<[^>]+>/g, '')) : x)] : []), PRIVACY]).map(([t, b]) => [t, b.map(plain)]);
     const then = (name, fn) => { Kit.ACTIONS[name] = () => { Kit.close(); fn(); }; };
     then('gotour', () => tour(0)); then('gosetup', () => setup()); then('goinstall', installDialog);
-    Kit.help(list, '<div class="duo">' + (data ? '<button class="btn main" type="button" data-k="gotour">Walkthrough</button>' : '') + (admin ? '<button class="btn" type="button" data-k="gosetup">Run setup</button>' : '') + '<button class="btn" type="button" data-k="goinstall">Put it on your phone</button></div>');
+    Kit.help(list, '<div class="duo">' + (data ? '<button class="btn main" type="button" data-k="gotour">Walkthrough</button>' : '') + (admin ? '<button class="btn" type="button" data-k="gosetup">Run setup</button>' : '') + '<button class="btn" type="button" data-k="goinstall">Put it on your phone</button></div>'); Kit.allSafe();
   }
   /* ---------- Appearance ---------- */
   // name, then the colors on its sample
@@ -2271,9 +2273,9 @@
       i.checked = v === now;
       return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, text, colors ? h('span', { class: 'swatch', 'aria-hidden': 'true' }, colors.map((c) => { const x = h('i'); x.style.background = c; return x; })) : null));
     })));
-    return screen('Appearance', h('p', { class: 'hint' }, 'Tap a choice to see it right away. It’s saved on this phone, only for you.'),
+    return screen('Colors and text size', h('p', { class: 'hint' }, 'Tap a choice to see it right away. It’s saved on this phone, only for you.'),
       group('Color theme', 'look', on.look, Object.entries(LOOKS).map(([k, [name, colors]]) => [k, name, colors]), 'looks'),
-      group('Light or dark', 'mode', on.mode, [['auto', 'Match my phone'], ['light', 'Light'], ['dark', 'Dark']], 'choices modes'),
+      group('Light or dark', 'mode', on.mode, Object.entries(Kit.MODES), 'choices modes'),
       group('Text size', 'text', on.text, Object.entries(Kit.TEXTS), 'choices modes'),
       group('Contrast', 'contrast', on.contrast, [['normal', 'Standard'], ['high', 'High contrast']], 'choices modes'),
       h('p', { class: 'hint gap' }, 'Status colors, such as blue for Printing, stay the same in every theme.' + (data.me.role === 'Admin' && use('invoices') ? ' Invoices are always plain black on white.' : '')));
@@ -2285,14 +2287,14 @@
   const TOUR = {
     Client: [
       ['Ask for a 3D print in seconds', () => [para('Find something you like on MakerWorld and send it here.'), ul('No need to text links or explain which one you meant.', 'You can see where your print is at any time.', 'Only you and the person printing see your requests.')]],
-      ['1. Getting around', () => [para('The buttons at the bottom switch screens. More has Appearance for color themes, Refresh and Sign out.'), para('Each request shows the basics. Tap its name for the details, or the three dots to change or cancel it.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom switch screens. More has Colors and text size, Refresh and Sign out.'), para('Each request shows the basics. Tap its name for the details, or the three dots to change or cancel it.')]],
       ['1. Share a model', () => [para('Add has a button that opens MakerWorld. When you find a model, tap Share and pick Print List. If it isn’t there, copy the link and paste it on Add.')]],
       ['2. Say what you want', () => [para('Choose how many and what color, and add a note if you need to. Then tap Send request.')]],
-      ['3. Follow along', () => [para('My requests shows each step, from review to printed. ' + (use('calendar') ? 'Calendar shows when your prints are planned.' : '')), use('feedback') ? para('Have an idea for the app? Tap Feedback at the top.') : null]],
+      ['3. Follow along', () => [para('My requests shows each step, from review to printed. ' + (use('calendar') ? 'Calendar shows when your prints are planned.' : '')), use('feedback') ? para('Have an idea for the app? Tap the speech bubble. It’s on every screen.') : null]],
     ],
     Admin: [
       ['One list for every print request', () => [para('Print List takes a request from “can you print this?” to finished.'), ul('Everyone’s requests arrive in one place, with the right link, color and quantity.', 'You always know what’s next on each printer.', 'You see what each print really cost you.')]],
-      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Appearance for color themes, Settings and Sign out.' + (use('feedback') ? ' The speech bubble at the top is for feedback.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
+      ['1. Getting around', () => [para('The buttons at the bottom are your everyday screens, with a count of what’s waiting. More has the rest, with Colors and text size, Settings and Sign out.' + (use('feedback') ? ' The speech bubble, on every screen, is for feedback about the app.' : '')), para('Each print has two buttons for what usually comes next. Tap its name for the details, or the three dots for everything else.')]],
       ['1. Review requests', () => [para('Preview each model, then approve it or decline with a reason.')]],
       ['2. Queue it on a printer', () => [para('Choose the printer. Bigger orders are split into batches for you. Queued prints are numbered, and you can change the order. Copy the print number into Bambu Handy to start it.')]],
       ['3. Track and plan', () => [para('Give a print an estimated time and a start, and its printer is held until it’s done. Two prints can’t be booked at once. When you open the app and a print should be done by now, it asks if it’s complete. The calendar shows it all by day.')], 'calendar'],
@@ -2305,15 +2307,15 @@
   const tourKey = () => 'tour11.' + data.me.role + '.' + data.me.name;
   // One dialog whose contents change from step to step
   function steps(title) {
-    const d = dialog(title); d.classList.add('steps');
+    const d = dialog(title); d.classList.add('steps'); d.dataset.what = title;
     return { d, page(head, note, at, of, body, buttons) {
-      d.replaceChildren(h('h2', { id: 'dlg-title', tabindex: '-1' }, head), h('p', { class: 'step-no' }, note), h('progress', { max: String(of), value: String(at), 'aria-hidden': 'true' }), ...body.flat().filter(Boolean), h('div', { class: 'row top-gap' }, buttons));
-      d.querySelector('progress').value = at; d.scrollTop = 0; d.querySelector('h2').focus();
+      d.replaceChildren(h('h2', { id: 'dlg-title', tabindex: '-1' }, head), h('p', { class: 'step-no' }, note), h('progress', { max: String(of), value: String(at), 'aria-hidden': 'true' }), ...body.flat().filter(Boolean), h('div', { class: 'row top-gap' }, buttons), talkCorner());
+      markFixed(d); d.querySelector('progress').value = at; d.scrollTop = 0; d.querySelector('h2').focus();
     } };
   }
   function tour(at) {
     const list = tourCards(), w = steps('Quick walkthrough'), key = tourKey();
-    box.set(localStorage, key, 1);
+    box.set(localStorage, key, 1); w.d.setAttribute('data-safe', ''); // only the app's own words
     const go = (n) => {
       const last = n === list.length - 1, todo = last && setupLeft().length;
       w.page(list[n][0], 'Card ' + (n + 1) + ' of ' + list.length, n + 1, list.length, list[n][1](), [n ? btn('Back', () => go(n - 1)) : null, last ? null : btn('Skip', () => w.d.close()),
@@ -2400,7 +2402,7 @@
     }, 'main');
     const pick = (k) => { list.replaceChildren(...DEVICES[k].map((t) => h('li', {}, t))); now.hidden = !installNow || k !== mine; };
     const d = dialog('Put it on your phone', h('p', {}, installed() ? 'Print List is already installed here. These steps are for your other devices.' : 'It opens like any other app, from its own icon.'), now, told,
-      h('fieldset', {}, h('legend', {}, 'Your device'), h('div', { class: 'choices' }, Object.keys(DEVICES).map((k) => {
+      h('fieldset', { 'data-saved': true }, h('legend', {}, 'Your device'), h('div', { class: 'choices' }, Object.keys(DEVICES).map((k) => {
         const i = h('input', { type: 'radio', name: 'device', value: k, onchange: () => pick(k) }); i.checked = k === mine;
         return h('label', { class: 'choice' }, i, h('span', { class: 'face' }, k));
       }))), list, h('div', { class: 'row' }, btn('Close', () => d.close(), 'main')));
@@ -2411,18 +2413,50 @@
   Object.assign(Kit.ICONS, SVG, { star: Kit.ICONS.star, more: Kit.ICONS.more });
   Kit.ACTIONS['go-settings'] = () => { Kit.close(); openTab('settings'); };
   APP.redraw = () => { if (data && !formOpen()) show(); };
-  APP.careful = () => 'Leave out names and prices.';
   // Never updates in the middle of a save, and warns once if something typed would be lost.
   const update = Kit.ACTIONS.update; let warned = false;
   Kit.ACTIONS.update = (b) => {
     if (busy) { say('Still saving. Try again in a moment.'); return; }
-    if ((draftInvoice || (note && note.message)) && !warned) { warned = true; say('Finish what you’re typing first. It isn’t saved yet. Tap Update now again to update anyway.', 'bad'); return; }
+    if (draftInvoice && !warned) { warned = true; say('Finish what you’re typing first. It isn’t saved yet. Tap Update now again to update anyway.', 'bad'); return; }
     update(b);
   };
+  // What a person writes also goes to the one who runs the printers, with their name. App Feedback gets its own number for it, so the two can't be matched.
+  let once = { kit: '', id: '' };
+  APP.also = async ({ id, kind, comment }) => {
+    if (!data || !use('feedback')) return;
+    if (busy) throw new Error('Still saving. Try again in a moment.');
+    if (once.kit !== id) once = { kit: id, id: newId() }; // a second try sends the same number, so it's saved once
+    busy = true; saves++; Working.show('Sending\u2026', true);
+    try { take(await api('feedback', { id: once.id, kind, message: comment, screen: screenName(), app: APP.version })); if (tab === 'feedback' && !document.querySelector('dialog[open]:not(.working, #kfeed)')) show(); else drawNav(); } catch (e) { Working.off(); throw e; } finally { busy = false; }
+  };
+  APP.careful = () => 'Leave out names and prices.' + (!data || !use('feedback') ? '' : data.me.role === 'Admin' ? ' Your comment is also kept in this app, under All feedback.' : ' Your comment also goes to the person who runs the printers, with your name.');
+  // Which screen and look, shown on the form first. Never a name, a model or an amount: a pop-up named after one is only "Details".
+  const screenName = () => (!data ? (token ? 'Opening' : 'Signing in') : tab === 'invoices' && paper ? 'An invoice' : tab === 'invoices' && draftInvoice ? 'New invoice' : { settings: 'Settings', look: 'Colors and text size', quick: 'Quick list', feedback: data.me.role === 'Admin' ? 'All feedback' : 'My feedback' }[tab] || (TABS[data.me.role].find(([k]) => k === tab) || ['', ''])[1]);
+  APP.context = () => {
+    const d = [...document.querySelectorAll('dialog[open]:not(.working, #kfeed, #leave)')].pop(), head = d && d.querySelector('h2').textContent.trim(), on = LOOK.get();
+    return 'Screen: ' + (data ? (data.me.role === 'Admin' ? 'Admin: ' : 'Client: ') : '') + screenName() + (d ? ', ' + (d.dataset.what || (FIXED.has(head) ? head : 'Details')) : '') + '. Theme: ' + LOOKS[on.look][0] + ', ' + Kit.MODES[on.mode] + '. Text: ' + Kit.TEXTS[on.text] + '.' + (on.contrast === 'high' ? ' High contrast.' : '');
+  };
+
+  /* ---------- The phone's Back button ---------- */
+  // Pop-ups are closed by back.js, which also asks before something typed in one is lost.
+  const firstTab = () => (data.me.role === 'Admin' ? 'review' : 'mine');
+  const deeper = () => tab === 'quick' || (tab === 'invoices' && !!(paper || draftInvoice));
+  const depth = () => (!data || !tab || tab === firstTab() ? 1 : deeper() ? 3 : 2);
+  function goBack() {
+    if (!data || tab === firstTab()) return false;
+    if (tab === 'quick') { tab = 'approved'; show(true); return true; }
+    if (deeper()) {
+      const leave = () => { paper = null; draftInvoice = null; show(true); };
+      if (!paper && draftInvoice.client) Back.ask(leave); else leave(); // the form is drawn again as it's filled in, so Back can't tell by itself
+      return true;
+    }
+    openTab(firstTab()); return true; // a half-typed request is kept, so nothing is asked
+  }
+
   let before = box.get(localStorage, 'ver');
   // Devices that used version 10 have a walkthrough or sign-in saved, but no version number
   if (!before) try { if (Object.keys(localStorage).some((k) => /^printlist\.(tour\.|token$)/.test(k))) before = '10.0.0'; } catch { /* storage is off */ }
-  Kit.startUpdates(before);
+  Back.start({ back: goBack, depth }); Kit.startUpdates(before);
 
   // The walkthrough opens once for each person on each device, but not on top of a link that was just shared.
   function welcome() {
@@ -2433,17 +2467,19 @@
 
   /* ---------- Start ---------- */
   async function start() {
+    topOnly();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(API_URL)) {
       screen('Setup is not finished', h('p', {}, 'Open config.js and paste in your Google web app address. It starts with https://script.google.com/macros/s/ and ends in /exec.'));
       return;
     }
     if (!token) { signIn(); return; }
-    screen('Loading your list');
+    screen('Loading your list'); markFixed(document.body);
     try { take(await api('list')); show(true); welcome(); }
     catch (e) {
       if (e.code === 'auth') return;
       screen('The list did not load', h('p', { class: 'problem', role: 'alert' }, e.message),
         h('div', { class: 'row' }, btn('Try again', start, 'main'), btn('Sign out', () => signOut())));
+      markFixed(document.body);
     }
   }
   setInterval(() => { if (data && document.visibilityState === 'visible') refresh(true); }, 45000);

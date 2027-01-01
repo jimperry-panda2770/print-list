@@ -61,7 +61,6 @@ main:focus, h1:focus { outline: none; }
 .tool { position: relative; width: 2.875rem; height: 2.875rem; padding: 0; display: grid; place-items: center; border: 0; border-radius: .75rem; background: transparent; color: #f2f7f5; cursor: pointer; }
 .tool:hover { background: #ffffff1f; }
 .tool .ico { width: 1.625rem; height: 1.625rem; stroke-width: 2; }
-.dot-new { position: absolute; top: .3rem; right: .3rem; width: .8rem; height: .8rem; border-radius: 50%; background: #ffc53d; border: 2px solid var(--top); }
 
 /* The bar at the bottom, in reach of a thumb */
 .nav { position: fixed; z-index: 6; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding: .25rem max(.25rem, env(safe-area-inset-right)) calc(.25rem + env(safe-area-inset-bottom)) max(.25rem, env(safe-area-inset-left)); }
@@ -173,9 +172,9 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .check { display: flex; gap: .75rem; align-items: center; min-height: 2.75rem; font-weight: 600; }
 .check input { width: 1.5rem; height: 1.5rem; flex: none; accent-color: var(--act); }
 
-dialog { width: min(100% - 1.5rem, 34rem); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--edge); border-radius: 1rem; padding: 1.25rem; background: var(--bg); color: var(--ink); }
-dialog::backdrop { background: #000000a6; }
-dialog h2 { margin-bottom: .75rem; }
+dialog:where(:not(#ksheet, #kfeed, #leave, .working)) { width: min(100% - 1.5rem, 34rem); max-height: calc(100dvh - 2rem); overflow: auto; border: 1px solid var(--edge); border-radius: 1rem; padding: 1.25rem; background: var(--bg); color: var(--ink); }
+dialog:where(:not(#ksheet, #kfeed, #leave, .working))::backdrop { background: #000000a6; }
+dialog:where(:not(#ksheet, #kfeed, #leave, .working)) h2 { margin-bottom: .75rem; }
 
 .notice { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(1rem + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 2rem); background: var(--ink); color: var(--bg); padding: .75rem 1.125rem; border-radius: .75rem; font-weight: 600; }
 .notice:empty { visibility: hidden; padding: 0; }
@@ -428,8 +427,26 @@ fieldset:has(.modes) { margin-top: 1.5rem; }
   :is(html[data-text=xl], html[data-text=xxl]) .tool { width: 46px; height: 46px; } :is(html[data-text=xl], html[data-text=xxl]) .tool .ico { width: 28px; height: 28px; } :is(html[data-text=xl], html[data-text=xxl]) .tools { gap: 0; }
   :is(html[data-text=xl], html[data-text=xxl]) .spot { flex-basis: auto; } :is(html[data-text=xl], html[data-text=xxl]) .pill { width: 56px; } :is(html[data-text=xl], html[data-text=xxl]) .pill b { left: 30px; min-width: 20px; padding: 0 4px; font-size: 14px; line-height: 18px; }
   :is(html[data-text=xl], html[data-text=xxl]) .slim { flex-wrap: wrap; } :is(html[data-text=xl], html[data-text=xxl]) .slim strong { flex: 1 1 60%; } :is(html[data-text=xl], html[data-text=xxl]) .slim .grow { order: 1; flex: 1 0 100%; white-space: normal; }
-  :is(html[data-text=xl], html[data-text=xxl]) dialog { padding: 1rem .75rem; overflow-wrap: break-word; } :is(html[data-text=xl], html[data-text=xxl]) :is(.btn, .slim, .check) { gap: .5rem; } :is(html[data-text=xl], html[data-text=xxl]) .btn { padding-inline: .5rem; }
-  :is(html[data-text=xl], html[data-text=xxl]) dialog h2 { font-size: 1.1rem; } :is(html[data-text=xl], html[data-text=xxl]) .step .btn { width: 56px; } :is(html[data-text=xl], html[data-text=xxl]) .check { overflow-wrap: anywhere; hyphens: auto; } :is(html[data-text=xl], html[data-text=xxl]) .badge { overflow-wrap: normal; } :is(html[data-text=xl], html[data-text=xxl]) .choice span.face { flex-wrap: wrap; padding-inline: .4rem; } :is(html[data-text=xl], html[data-text=xxl]) dialog.sheet, :is(html[data-text=xl], html[data-text=xxl]) .paper { padding-inline: .75rem; }
+  :is(html[data-text=xl], html[data-text=xxl]) dialog:where(:not(#ksheet, #kfeed, #leave, .working)) { padding: 1rem .75rem; overflow-wrap: break-word; } :is(html[data-text=xl], html[data-text=xxl]) :is(.btn, .slim, .check) { gap: .5rem; } :is(html[data-text=xl], html[data-text=xxl]) .btn { padding-inline: .5rem; }
+  :is(html[data-text=xl], html[data-text=xxl]) dialog:where(:not(#ksheet, #kfeed, #leave, .working)) h2 { font-size: 1.1rem; } :is(html[data-text=xl], html[data-text=xxl]) .step .btn { width: 56px; } :is(html[data-text=xl], html[data-text=xxl]) .check { overflow-wrap: anywhere; hyphens: auto; } :is(html[data-text=xl], html[data-text=xxl]) .badge { overflow-wrap: normal; } :is(html[data-text=xl], html[data-text=xxl]) .choice span.face { flex-wrap: wrap; padding-inline: .4rem; } :is(html[data-text=xl], html[data-text=xxl]) dialog.sheet, :is(html[data-text=xl], html[data-text=xxl]) .paper { padding-inline: .75rem; }
 }
 /* On the smallest phones a long name in the menu at the bottom gets more room than a short one */
 @media (max-width: 340px) { .spot { flex-basis: auto; } }
+
+/* The colors the shared kit uses for More, Help, Feedback and messages */
+:root { --kit-bg: var(--card); --kit-soft: var(--soft); --kit-main: var(--act); --kit-on: var(--act-ink); --kit-focus: var(--focus); --kit-warn: var(--bad); --kit-font: 400 1.0625rem/1.45 var(--font); }
+html[data-text=large] { font-size: 118%; } html[data-text=xl] { font-size: 136%; } html[data-text=xxl] { font-size: 160%; }
+html[data-text=xxl] .spot { font-size: .55rem; } html[data-text=xl] .spot { font-size: .65rem; }
+:root:root:root[data-contrast=high] { --bg: light-dark(#fff, #000); --card: light-dark(#fff, #000); --ink: light-dark(#000, #fff); --soft: light-dark(#000, #fff); --line: light-dark(#000, #fff); --edge: light-dark(#000, #fff); --band: light-dark(#f0f0f0, #1c1c1c); --act: light-dark(#000, #fff); --act-ink: light-dark(#fff, #000); --go: light-dark(#000, #fff); --go-bg: light-dark(#fff3a8, #4a4000); --top: light-dark(#000, #000); }
+:is(#ksheet, #kfeed) .bar { margin: 0; flex-wrap: nowrap; } :is(#ksheet, #kfeed) .check small { font-weight: 400; } :is(#ksheet, #kfeed) .field label, :is(#ksheet, #kfeed) label { margin-bottom: 0; }
+#update { z-index: 6; } #update:empty { display: none; } main .kcard { margin: 1rem 0; }
+.bar h1 { flex: 1; }
+.rd { flex: none; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--act); cursor: pointer; } .rd.on { background: var(--act); color: var(--act-ink); } .rd .ico { width: 1.6rem; height: 1.6rem; stroke-width: 2; }
+/* Feedback in the corner of each form. It comes last in the page, so the first box still gets the focus */
+.corner { position: absolute; top: .6rem; right: .6rem; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--act); cursor: pointer; } .corner .ico { width: 1.6rem; height: 1.6rem; stroke-width: 2; }
+dialog:has(> .corner) > h2 { padding-right: 2.9rem; min-height: 2rem; }
+/* Short messages sit above the buttons at the bottom */
+.in { --nav: 4.5rem; } html #ktoast, html #backnote { bottom: calc(var(--nav, 0px) + 1rem + env(safe-area-inset-bottom)); }
+@media (max-width: 480px) { html[data-text=xxl] #ksheet .btn { padding-inline: .2rem; font-size: min(1em, 5.4vw); } }
+@media (max-width: 360px) { html[data-text=xxl] #kfeed .seg label { padding-inline: 0; font-size: .74em; } html[data-text=xxl] #kfeed .foot .btn { padding-inline: 0; font-size: .85em; } html:root[data-text=xxl] #ksheet .seg.vtabs label { padding-inline: 0; font-size: 4.6vw; } }
+@media print { #update, #ksheet, #kfeed, #ktoast, #backnote, .kcard, .bar h1, .rd { display: none !important; } html:root { font-size: 100%; } }
