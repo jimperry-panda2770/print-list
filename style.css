@@ -413,3 +413,23 @@ fieldset:has(.modes) { margin-top: 1.5rem; }
 .btn.square svg { width: 1.5rem; height: 1.5rem; }
 .btn.square:disabled { opacity: .4; }
 .bar { flex-wrap: wrap; }
+
+/* A column is never wider than the form or pop-up around it */
+:is(.stack, .spools, .choose, .list) { grid-template-columns: minmax(0, 1fr); }
+.check > span { min-width: 0; overflow-wrap: anywhere; }
+.step input { flex: 0 1 5rem; min-width: 3rem; } .step .btn { flex: none; }
+.choices:has(.tone) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); }
+/* Choices such as Text size: their words and tick stay inside */
+.modes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+.modes .face { padding-inline: .5rem; }
+
+/* The two largest text sizes on a narrow phone: nothing is wider than the screen */
+@media (max-width: 480px) {
+  :is(html[data-text=xl], html[data-text=xxl]) .tool { width: 46px; height: 46px; } :is(html[data-text=xl], html[data-text=xxl]) .tool .ico { width: 28px; height: 28px; } :is(html[data-text=xl], html[data-text=xxl]) .tools { gap: 0; }
+  :is(html[data-text=xl], html[data-text=xxl]) .spot { flex-basis: auto; } :is(html[data-text=xl], html[data-text=xxl]) .pill { width: 56px; } :is(html[data-text=xl], html[data-text=xxl]) .pill b { left: 30px; min-width: 20px; padding: 0 4px; font-size: 14px; line-height: 18px; }
+  :is(html[data-text=xl], html[data-text=xxl]) .slim { flex-wrap: wrap; } :is(html[data-text=xl], html[data-text=xxl]) .slim strong { flex: 1 1 60%; } :is(html[data-text=xl], html[data-text=xxl]) .slim .grow { order: 1; flex: 1 0 100%; white-space: normal; }
+  :is(html[data-text=xl], html[data-text=xxl]) dialog { padding: 1rem .75rem; overflow-wrap: break-word; } :is(html[data-text=xl], html[data-text=xxl]) :is(.btn, .slim, .check) { gap: .5rem; } :is(html[data-text=xl], html[data-text=xxl]) .btn { padding-inline: .5rem; }
+  :is(html[data-text=xl], html[data-text=xxl]) dialog h2 { font-size: 1.1rem; } :is(html[data-text=xl], html[data-text=xxl]) .step .btn { width: 56px; } :is(html[data-text=xl], html[data-text=xxl]) .check { overflow-wrap: anywhere; hyphens: auto; } :is(html[data-text=xl], html[data-text=xxl]) .badge { overflow-wrap: normal; } :is(html[data-text=xl], html[data-text=xxl]) .choice span.face { flex-wrap: wrap; padding-inline: .4rem; } :is(html[data-text=xl], html[data-text=xxl]) dialog.sheet, :is(html[data-text=xl], html[data-text=xxl]) .paper { padding-inline: .75rem; }
+}
+/* On the smallest phones a long name in the menu at the bottom gets more room than a short one */
+@media (max-width: 340px) { .spot { flex-basis: auto; } }
