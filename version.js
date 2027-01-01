@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.7.0',
+  version: '12.8.0',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It adds feedback and votes, and gives back only the ideas chosen for the voting list.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -23,6 +23,15 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.8.0', date: 'January 1, 2027', main: 'Print something again, with changes if you like.', items: [
+      'Tap Print it again on a finished print. Add opens with the same model, color, copies and note, and you can change them before you send it.',
+      'If you already started something in Add, it asks before replacing it.'
+    ], admin: [
+      'Print it again takes the place of Print again. You can change things first, and then it goes to Approved.',
+      'When you mark two or more copies printed, it asks how many came out. Print the rest puts the missing ones back in Approved. Stop there cancels them, and the client sees that.',
+      'Costs count only the copies that really printed.',
+      'Help now says how to move just one batch to another printer, with Quick list.'
+    ] },
     { version: '12.7.0', date: 'January 1, 2027', main: 'Your phone’s Back button works, and Feedback is on every screen.', items: [
       'Your phone’s Back button closes what’s open, or goes back to the first screen. There, press it twice to leave the app.',
       'If you typed something in a form, Back asks before it’s lost.',
