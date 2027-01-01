@@ -61,6 +61,8 @@ Commit titles start with the version when it changes: `v1.2.0: Add weekly totals
 - A client shares a MakerWorld model or pastes its link, and follows it to printed. The admin approves, queues, schedules, prints, costs and invoices it.
 - Sign-in with Google or a code. After 30 days without opening the app, it asks again. The admin isn't kept signed in unless it's ticked.
 - Calendar, costs, invoices and feedback can each be turned off. That hides them and deletes nothing.
+- **Print it again** opens the Add form with the same choices. It never sends anything by itself.
+- When the admin marks two or more copies printed, the app asks how many came out. Missing ones go back to Approved, or are canceled if the admin says so. Canceling must never reach copies that are still waiting for a printer.
 - When a print should be done by now, the app asks. It never decides by itself.
 - Help with the version at the top and a search box, a walkthrough for the admin and one for clients, and setup for a new admin.
 - "Update ready: X to Y" with Update now, What's new and Later. Nothing installs without a yes while the app is open. It warns before something typed is lost.

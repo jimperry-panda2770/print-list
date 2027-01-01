@@ -22,6 +22,7 @@ There is no build, so "production build" means: serve the real files in a folder
 
 | File | Covers |
 | --- | --- |
+| `printed.spec.js` | How many came out, in every place that marks prints printed, and Print it again |
 | `app.spec.js` | Links, asking, reviewing, batches, busy printers, failed copies, scheduling, quiet time, the quick list, time off, costs, invoices, downloads, setting up, search, the walkthrough, tasks |
 | `signin.spec.js` | Codes, Google, signing out, 30 days, and what a client is never shown |
 | `feedback.spec.js` | Feedback, with a pretend answer, and exactly what is sent to whom |

@@ -7,6 +7,22 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 12.6.0 were copied from `version.js` when this file was started.
 
+## [12.8.0] - 2027-01-01
+
+### Added
+- **Print it again**, for clients and the admin, on finished prints. `printAgain()` fills in the Add form as a draft. It is sent as an ordinary new request.
+- **How many came out?** `countPrinted()` is asked everywhere the admin marks two or more copies printed: Queue, Quick list, a busy printer, prints that should be done by now, and Change status. Missing copies go back to Approved (`failed`), or are canceled as well (`stop`).
+- Help says how to move one batch to another printer.
+- `tests/browser/printed.spec.js`.
+
+### Changed
+- The admin's Print again approved a copy right away. Print it again opens the form first, so the app no longer sends `again`.
+- Stop there is offered only when no other copies of that request are waiting for a printer, because the script would cancel those too.
+- The pretend script in the tests answers `failed` and `stop` more like the real one: a repeated number changes nothing, and canceling needs something to cancel.
+
+### Saved data
+- No change to what is stored, and nothing new is asked of the private script. A half-filled Add form, kept until the window closes, also remembers that it came from Print it again. The app still expects version 7 of the script's answer.
+
 ## [12.7.0] - 2027-01-01
 
 ### Added

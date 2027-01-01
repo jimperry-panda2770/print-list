@@ -4,7 +4,7 @@ A small app for family and friends to ask for 3D prints from MakerWorld, and for
 
 **For clients**
 - Share a MakerWorld model, then pick a quantity and color
-- Follow each request from review to printed, or cancel it before it starts printing
+- Follow each request from review to printed, cancel it before it starts printing, or ask for it again with changes
 - Send feedback about the app from any screen, and see the replies
 
 **For the admin**
