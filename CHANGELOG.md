@@ -7,6 +7,20 @@ Use these headings when they apply: Added, Changed, Fixed, Removed, Security, **
 
 Versions up to 12.6.0 were copied from `version.js` when this file was started.
 
+## [12.6.1] - 2026-12-31
+
+### Security
+- Read aloud uses only English voices stored on the device (`ownVoice()` in `kit.js`, the same as Chore Pay). Some others send the words over the internet, and here they can be names and prices. Without such a voice, the button is hidden.
+
+### Fixed
+- With the two largest text sizes on phones up to 480 wide: the buttons at the top, the menu at the bottom, the scheduling form, setup, What fits next and the status form fit, and nothing scrolls sideways.
+- A column in a form or list is never wider than what is around it.
+- Text size choices keep their words and tick inside.
+- Headings in Help and What’s new are 44 pixels tall.
+
+### Saved data
+- Nothing changed in what is kept or sent to the script.
+
 ## [12.6.0] - 2026-12-30
 
 ### Changed

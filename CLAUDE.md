@@ -50,6 +50,7 @@ Commit titles start with the version when it changes: `v1.2.0: Add weekly totals
 10. Don't add packages or frameworks without a clear need and Jim's approval. Nothing in `node_modules` may reach the people using the app.
 11. Test information is always made up. Never use a real person or request. Tests talk to a pretend script in `tests/browser/shop.js`.
 12. `privacy.html` is in Chore Pay, and Google's sign-in links to it for both apps. When what is kept or sent changes, that page, Help and README have to say so.
+13. Read aloud uses only voices on the device, because others send the words away.
 
 ## Versions
 - `version.js` is the source of the version and what people read. `CHANGELOG.md` is for developers. Both change together, or the checks fail.

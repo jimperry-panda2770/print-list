@@ -37,17 +37,6 @@ There is no build, so "production build" means: serve the real files in a folder
 
 A new screen that shows words from people or a service belongs in `injection.spec.js`. Nothing adds it by itself.
 
-## Known and not fixed yet
-
-The tests found these in version 12.6.0. `KNOWN` in `layout.spec.js` lists each one with a limit, so the checks can pass, and a test fails if one gets worse. When you fix one, take it out there and here.
-
-- **On the smallest phones, 320 wide, the largest words push the Help button off the right edge,** and the page scrolls a little sideways.
-- On phones up to 390 wide with the largest words, the names in the bottom menu stick out of their buttons, and the form for scheduling a print is wider than its pop-up.
-- With the largest words or wide letters, a few more words stick out: Text size in Appearance, Scheduled in the status form, the names in the setup steps, and What fits next.
-- Headings in Help and What's new are 43 pixels tall. Our rule is 44.
-
-One more was found by reading the code: **read aloud uses any voice on the phone.** Some voices send the words over the internet to be read, and here the words can be names and prices. Chore Pay already uses only voices kept on the device.
-
 ## Which browser
 
 The tests run in **Chromium**, the engine inside Chrome and Edge. It is the only engine our apps support. Each test runs twice: at a computer's size (`chromium`) and at a phone's size with touch (`phone`).

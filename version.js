@@ -5,7 +5,7 @@
 self.APP = {
   id: 'print-list',
   name: 'Print List',
-  version: '12.6.0',
+  version: '12.6.1',
   url: 'https://jimperry-panda2770.github.io/print-list/',
   // The address that receives feedback. It adds feedback and votes, and gives back only the ideas chosen for the voting list.
   inbox: 'https://script.google.com/macros/s/AKfycbxWFeZYZ_jLXmRfDBljal0DpfrA0Yle0DkfC4VlBH9cVe7kCep90bylw1IdiAhgvQhCvg/exec',
@@ -18,6 +18,11 @@ self.APP = {
     { id: 'reinstall-11.3', title: 'Put Print List on each phone again', steps: ['Until now, phones could mix up Print List and Chore Pay. This gives Print List its own place.', 'On each phone, remove the Print List icon. If it asks about deleting data, leave that unticked.', 'Open Print List in Chrome, then use Help, Put it on your phone.'] }
   ],
   notes: [
+    { version: '12.6.1', date: 'December 31, 2026', main: 'Read aloud stays on your phone, and the largest words fit on small phones.', items: [
+      'Read aloud uses only voices stored on your phone, so the words never go over the internet. If your phone has none, the button is hidden.',
+      'With the largest words on a small phone, the Help button, the menu at the bottom and the scheduling form fit on the screen.',
+      'Words stay inside their buttons, and headings in Help are a little easier to tap.'
+    ] },
     { version: '12.6.0', date: 'December 30, 2026', main: 'Vote on what comes next.', items: [
       'Vote on ideas, under More: give a thumbs up or a thumbs down to ideas for the app. You have only a few thumbs up, so pick the ones you want most.',
       'The same screen shows what’s planned and what’s already here. The list can change every Sunday.',
